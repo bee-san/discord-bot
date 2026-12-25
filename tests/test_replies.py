@@ -63,7 +63,7 @@ def test_the_banner_is_ascii_and_has_the_version():
     assert theme.banner().isascii()
     assert __version__ in theme.banner()
     assert "\033" not in theme.banner()
-    assert theme.banner(colour=True).startswith("\033[38;2;0;240;255m")
+    assert theme.banner(colour=True).startswith("\033[38;2;63;184;232m")
 
 
 async def test_the_status_turns_into_the_answer():

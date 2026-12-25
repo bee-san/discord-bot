@@ -6,12 +6,12 @@ import discord
 
 from uhb import __version__
 
-# The pictures in assets/ use the same colours on #0b0f14.
-CYAN = 0x00F0FF
-MAGENTA = 0xFF2BD6
-GREEN = 0x39FF14
-AMBER = 0xFFB000
-RED = 0xFF3355
+# They go with the padlock in assets/, which stands on #4a30d9.
+CYAN = 0x3FB8E8
+VIOLET = 0x8B72FF
+GREEN = 0x2FC98E
+AMBER = 0xF5A524
+RED = 0xF0584A
 
 JACKING_IN = "JACKING IN…"
 DECRYPTING = "DECRYPTING…"
@@ -85,4 +85,4 @@ def error(text: str) -> discord.Embed:
 
 def info(title: str, text: str) -> discord.Embed:
     """Something about the bot itself, such as /help."""
-    return _embed("▣", title, text[:MAX_TEXT], MAGENTA)
+    return _embed("▣", title, text[:MAX_TEXT], VIOLET)
