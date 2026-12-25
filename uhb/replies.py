@@ -26,8 +26,9 @@ async def finish(
 ) -> None:
     """Turn the status into the first result, and send the others after it."""
     first, *others = results
+    changes = {name: first[name] for name in ("embed", "view") if name in first}
     files = [first["file"]] if "file" in first else []
-    await interaction.edit_original_response(embed=first["embed"], attachments=files)
+    await interaction.edit_original_response(**changes, attachments=files)
     interaction.extras[_ANSWERED] = True
     for other in others:
         await interaction.followup.send(**other, ephemeral=hidden)
@@ -53,7 +54,7 @@ def result(
     source: str | None = None,
     filename: str = "result.txt",
 ) -> dict[str, Any]:
-    """Build one result for finish().
+    """Build one result for finish(). Buttons go into its "view".
 
     A text that is too long for an embed is cut, with the whole text attached.
     """

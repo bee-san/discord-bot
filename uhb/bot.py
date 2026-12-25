@@ -30,11 +30,12 @@ EXIT_CONFIG = 78
 
 def _interaction_context(interaction: discord.Interaction) -> str:
     """Which command failed, for whom and where. Option values are left out."""
-    command = interaction.command.qualified_name if interaction.command else "unknown"
+    command = interaction.command
+    what = f"/{command.qualified_name}" if command else "a button"
     user = getattr(interaction.user, "id", "?")
     guild = getattr(interaction.guild, "id", None)
     where = f"guild {guild}" if guild is not None else "a direct message"
-    return f"/{command} by user {user} in {where}"
+    return f"{what} by user {user} in {where}"
 
 
 def _permissions(permissions: list[str]) -> str:
@@ -61,18 +62,21 @@ class CommandTree(app_commands.CommandTree):
         error: app_commands.AppCommandError,
         /,
     ) -> None:
-        message = describe_error(interaction, error)
-        where = _interaction_context(interaction)
-        try:
-            # The interaction may have expired, then nobody can be told.
-            await replies.fail(interaction, message)
-        except discord.HTTPException:
-            logger.debug("%s: could not send the error message", where, exc_info=True)
+        await answer_error(interaction, error)
 
 
-def describe_error(
-    interaction: discord.Interaction, error: app_commands.AppCommandError
-) -> str:
+async def answer_error(interaction: discord.Interaction, error: Exception) -> None:
+    """Tell the person what went wrong with their command or button."""
+    message = describe_error(interaction, error)
+    where = _interaction_context(interaction)
+    try:
+        # The interaction may have expired, then nobody can be told.
+        await replies.fail(interaction, message)
+    except discord.HTTPException:
+        logger.debug("%s: could not send the error message", where, exc_info=True)
+
+
+def describe_error(interaction: discord.Interaction, error: Exception) -> str:
     """Turn an error into a message for the user, and log it with context.
 
     What the person typed is never logged, because people paste secrets. The text

@@ -1,0 +1,242 @@
+"""The answers of /ciphey, /crack and /identify.
+
+Each function builds a reply for finish(). A `step` is the next step that gets a
+button below it.
+"""
+
+from collections.abc import Sequence
+from typing import Any
+
+from uhb import theme
+from uhb.errors import UserError
+from uhb.replies import result
+from uhb.services.ciphey import Answer
+from uhb.services.cracking import Cracked
+from uhb.services.identify import Guess, HashType, Identified
+from uhb.services.next_step import SURE, Action, Step
+
+WEAKPASS = "[Weakpass](https://weakpass.com), a public database of cracked hashes"
+SIGNATURE = (
+    "The signature was not checked, so anyone could have written this token. "
+    "Don't trust what it says."
+)
+
+
+def _seconds(seconds: float) -> str:
+    # A cached answer takes no time worth a number.
+    return f"{seconds:.1f} seconds" if seconds >= 0.05 else "less than 0.1 seconds"
+
+
+def _try_next(*steps: str) -> str:
+    return "\n".join(["", "**Try next**", *(f"- {step}" for step in steps)])
+
+
+def _hashcat(hashes: Sequence[HashType]) -> str | None:
+    """How to go on with hashcat, for the likely types of a hash."""
+    names: dict[int, str] = {}
+    for hash_type in hashes:
+        if hash_type.hashcat is not None:
+            names.setdefault(hash_type.hashcat, hash_type.name)
+    if not names:
+        return None
+    modes = [f"`-m {mode}` for {name}" for mode, name in names.items()]
+    return (
+        "Try a word list of your own: `hashcat -m MODE hash.txt words.txt`, "
+        f"with {', '.join(modes[:3])}."
+    )
+
+
+def decoded(answer: Answer) -> dict[str, Any]:
+    """The plaintext, or those of the encoded parts of a longer text."""
+    found = [part for part in answer.parts if part.path] or [answer]
+    reply = result("Decoded", "\n".join(part.plaintext for part in found), code=True)
+    embed = reply["embed"]
+    if answer.parts:
+        parts = "\n".join(part.text for part in found)
+        embed.add_field(
+            name="Encoded part", value=theme.code_block(parts, limit=300), inline=False
+        )
+    path = "\n".join(" → ".join(part.path) for part in found)
+    embed.add_field(
+        name="Path",
+        value=f"{theme.code_block(path, limit=900)}\n"
+        f"Solved in {_seconds(answer.seconds)}.",
+        inline=False,
+    )
+    if answer.path and answer.confidence < SURE:
+        embed.add_field(
+            name="Not certain",
+            value=f"Ciphey is {answer.confidence:.0%} sure of this. If it looks wrong, "
+            "enter a word of the right answer as `crib`.",
+            inline=False,
+        )
+    if any("JWT" in part.path for part in found):
+        embed.add_field(name="Signature", value=SIGNATURE, inline=False)
+    return reply
+
+
+def readable(answer: Answer, crib: str | None, step: Step | None) -> dict[str, Any]:
+    if crib:
+        reason = "your crib is in it as it is"
+    elif answer.kind == "Words":
+        reason = "Ciphey reads it as English"
+    else:
+        reason = f"Ciphey reads it as {answer.kind}"
+    text = f"This text doesn't look encoded: {reason}."
+    if step:
+        text += _try_next(f"Press Crack to look the hash in it up in {WEAKPASS}.")
+    elif not crib:
+        text += _try_next(
+            "If there is more behind it, enter a word of the answer as `crib`."
+        )
+    return {"embed": theme.hint("Already readable", text)}
+
+
+def is_hash(
+    hashes: Sequence[HashType], tried: str, step: Step | None
+) -> dict[str, Any]:
+    """Say that a text is a hash, and how to crack it."""
+    names = [h.name for h in hashes]
+    text = f"A hash can't be decoded, only guessed. {tried}"
+    if names[1:]:
+        text += f"\nIt could also be {' or '.join(names[1:3])}."
+    if step:
+        text += _try_next(f"Press Crack to look it up in {WEAKPASS}.")
+    elif advice := _hashcat(hashes):
+        text += _try_next(advice)
+    return {"embed": theme.hint(f"Looks like a hash: {names[0]}", text)}
+
+
+def _looks_like(guess: Guess) -> str:
+    if guess.kind == "random":
+        return "It looks like random or encrypted data. That can't be read without its key."
+    return f"It looks like this: {guess.name}."
+
+
+def not_decoded(answer: Answer, crib: str | None, step: Step | None) -> dict[str, Any]:
+    """Say what was tried, why it stopped and what to do next."""
+    if answer.status == "timed_out":
+        text = (
+            f"Ciphey ran out of time after {_seconds(answer.seconds)}, before it had "
+            "tried every way to read this text."
+        )
+    else:
+        text = (
+            "Ciphey tried the encodings and ciphers it knows, alone and in chains, for "
+            f"{_seconds(answer.seconds)}. None of them gives readable text."
+        )
+    steps = []
+    if step:
+        text += "\nThere is something in it that looks like a hash."
+        steps.append(f"Press Crack to look the hash up in {WEAKPASS}.")
+    elif answer.guesses:
+        text += f"\n{_looks_like(answer.guesses[0])}"
+    if crib:
+        steps.append("Leave out `crib`, or enter a shorter part of the word.")
+    else:
+        steps.append("Enter a word that must be in the answer as `crib`.")
+    if answer.status == "timed_out":
+        steps.append("Enter a shorter part of the text.")
+    elif answer.guesses and answer.guesses[0].kind == "cipher":
+        steps.append("Enter a longer text, if there is one. That is easier to solve.")
+    else:
+        steps.append("Check that nothing is missing from the text.")
+    return {"embed": theme.error(text + _try_next(*steps))}
+
+
+def _name(identified: Identified, best: Guess | None, has_hash: bool) -> str:
+    """What a text looks like, in a few words."""
+    if best and best.kind == "hash":
+        return f"a hash: {best.name}"
+    if has_hash:
+        return "text with a hash in it"
+    if best:
+        return "random or encrypted data" if best.kind == "random" else best.name
+    if identified.formats:
+        return identified.formats[0].partition(":")[0]
+    return "text"
+
+
+def identified_as(identified: Identified, step: Step | None) -> dict[str, Any]:
+    best = identified.guesses[0] if identified.guesses else None
+    if best is None and not identified.formats and not identified.inside:
+        raise UserError(
+            "Nothing that Ciphey, Name-That-Hash or pyWhat knows fits this text. "
+            "Check that it is complete."
+        )
+    has_hash = step is not None and step.action is Action.CRACK
+    sections = []
+    if best and best.kind in ("encoding", "cipher", "random") and not has_hash:
+        sections.append(f"Why: {'; '.join(best.evidence)}.")
+    elif best and best.kind == "plaintext" and step is None:
+        sections.append("It is readable as it is, so there is nothing to decode.")
+    # Each limit is small enough for all of them to fit into one embed.
+    for title, lines in (
+        ("Hash types", identified.hashes),
+        ("Formats", identified.formats),
+        ("Inside this text", identified.inside),
+    ):
+        if lines:
+            text = theme.code_block("\n".join(map(str, lines)), limit=1100)
+            sections.append(f"**{title}**\n{text}")
+    if has_hash:
+        sections.append(f"Press Crack to look the hash up in {WEAKPASS}.")
+    elif step:
+        sections.append("Press Decode to let Ciphey read it.")
+    name = _name(identified, best, has_hash)
+    return result(f"Looks like {name}", "\n".join(sections))
+
+
+def cracked(password: Cracked, digest: str, seconds: float) -> dict[str, Any]:
+    reply = result(f"Cracked {password.hash_type}", password.plaintext, code=True)
+    reply["embed"].add_field(
+        name="Path",
+        value=f"Looked up `{digest}` in {WEAKPASS}, in {_seconds(seconds)}.",
+    )
+    return reply
+
+
+def not_cracked(
+    identified: Identified, digest: str | None, step: Step | None
+) -> dict[str, Any]:
+    """Say why there is no password, and what to do next."""
+    best = identified.guesses[0] if identified.guesses else None
+    if step:
+        looks = (
+            best.name if best and best.kind != "plaintext" else "text with a code in it"
+        )
+        return {
+            "embed": theme.hint(
+                f"Looks like {looks}",
+                (
+                    "It is as long as a hash, but Weakpass doesn't know it."
+                    if digest
+                    else "This isn't a hash, so there is no password to look up."
+                )
+                + _try_next("Press Decode to let Ciphey read it."),
+            )
+        }
+    advice = _hashcat(identified.hashes)
+    if digest:
+        return {
+            "embed": theme.error(
+                f"`{digest}` is not in {WEAKPASS}. Its password isn't a common one, or "
+                "it was hashed with a salt."
+                + _try_next(
+                    "Check that the hash is complete.", *([advice] if advice else [])
+                )
+            )
+        }
+    if best and best.kind == "hash":
+        tried = "Weakpass only knows MD5, NTLM, SHA-1 and SHA-256."
+        return is_hash(identified.hashes or (HashType(best.name),), tried, None)
+    looks = f" {_looks_like(best)}" if best else ""
+    return {
+        "embed": theme.error(
+            f"This isn't a hash that can be looked up.{looks}"
+            + _try_next(
+                "Enter an MD5 or NTLM hash (32 hex digits), SHA-1 (40) or SHA-256 (64).",
+                "Check that nothing is missing from it.",
+            )
+        )
+    }

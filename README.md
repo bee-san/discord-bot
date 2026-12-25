@@ -9,13 +9,18 @@ The UHB provides infosec tools, all in one place available to everyone.
 
 | Command | What it does | Source |
 | --- | --- | --- |
-| `/ciphey text` | Decodes or decrypts text without knowing how | [Ciphey](https://github.com/bee-san/Ciphey) |
+| `/ciphey text` | Decodes or decrypts text without knowing how. `crib` is optional: a word that must be in the answer | [Ciphey](https://github.com/bee-san/Ciphey) |
 | `/crack hash` | Looks up MD5, NTLM, SHA-1 and SHA-256 hashes | [Weakpass](https://weakpass.com) |
-| `/identify text` | Says what a hash or other text could be | [Name-That-Hash](https://github.com/bee-san/Name-That-Hash), [pyWhat](https://github.com/bee-san/pyWhat) |
+| `/identify text` | Says what a hash or other text could be | [Ciphey](https://github.com/bee-san/Ciphey), [Name-That-Hash](https://github.com/bee-san/Name-That-Hash), [pyWhat](https://github.com/bee-san/pyWhat) |
+| `/encode format text` | Writes text in Base64, hex, ROT13 or Morse code | |
+| `/hash text` | Hashes text with MD5, SHA-1, SHA-256 and SHA-512 | |
+| `/jwt token` | Shows the header and the payload of a JSON Web Token. It doesn't check the signature | |
 | `/binaries name` | Shows ways to abuse a binary | [GTFOBins](https://gtfobins.org), [LOLBAS](https://lolbas-project.github.io) |
 | `/tldr command` | Shows short examples for a command line tool | [tldr-pages](https://github.com/tldr-pages/tldr) |
 | `/revshells name` | Finds a reverse shell | |
 | `/help` | Lists the commands | |
+
+Paste something into `/ciphey`, `/crack` or `/identify`, and it works out what that is. If another command is the next step, the answer has a button for it: `/ciphey` offers **Crack** for a hash, and `/crack` and `/identify` offer **Decode** for encoded text. Only the person who asked can press it, for 10 minutes. `/ciphey` also finds and decodes the encoded parts of a longer text, and `/crack` finds the hash in a line such as `admin:5f4dcc3b5aa765d61d8327deb882cf99`.
 
 ## What it looks like
 
@@ -23,9 +28,9 @@ A command first shows what it is doing, and the answer then takes the place of t
 
 ![/ciphey shows DECRYPTING…, then the decoded text and the path to it](docs/ciphey.png)
 
-The answer comes first, with its source below it:
+A hash can't be decoded, so the answer to one has a button that looks it up:
 
-![/crack shows the password behind an MD5 hash](docs/crack.png)
+![/ciphey says that the text looks like an MD5 hash and has a Crack button, which leads to its password](docs/crack.png)
 
 Errors say what to do next:
 
@@ -73,8 +78,8 @@ Every setting is read once at start by `uhb/config.py`. The order is: the enviro
 | `UHB_HTTP_TIMEOUT` | `10` | Seconds to wait for an answer from GTFOBins, LOLBAS, tldr-pages and Weakpass |
 | `UHB_HTTP_MAX_BYTES` | `5242880` | Largest answer to accept from those sites, in bytes |
 | `UHB_CIPHEY_TIMEOUT` | `10` | Whole seconds `/ciphey` may search before it gives up |
-| `UHB_CIPHEY_MAX_PARALLEL` | `2` | How many `/ciphey` searches may run at once |
-| `UHB_COOLDOWN_SECONDS` | `30` | Seconds a user waits between uses of `/ciphey` and `/crack` |
+| `UHB_CIPHEY_MAX_PARALLEL` | `2` | How many texts Ciphey may work on at once, for `/ciphey`, `/crack` and `/identify`. Each can use two cores and up to 1 GB of memory |
+| `UHB_COOLDOWN_SECONDS` | `30` | The time in which a user can use `/ciphey` 3 times, and `/crack` and `/identify` 5 times each, in seconds. The buttons count too |
 | `SHODAN_API_KEY` | none | Not used yet |
 | `UHB_ENV_FILE` | `.env` | Path of the `.env` file to read instead of the one next to `config.toml` |
 
@@ -99,6 +104,8 @@ The bot checks the settings before it connects. A missing token, a token that do
 ```
 
 `uhb/services/` has what the commands do, without any Discord code. `cogs/` connects it to slash commands. `/help` reads the registered commands, so a new one appears by itself, under the name of its cog. Raise `UserError` for anything the user should read. The error handler shows it, and logs everything else as a bug.
+
+What people type is read by `uhb/services/worker.py`, in a process of its own that can be killed and has a limit on its memory. `uhb/services/next_step.py` decides which button an answer gets, `uhb/buttons.py` has the button, and `uhb/answers.py` has the texts. To decode, crack or identify a text from somewhere else, such as a menu, call `decode()`, `crack_hash()` or `name()` of the `Crypto` cog, and count the use with its cooldown first.
 
 `uhb/theme.py` has the colours, the status lines and the embeds. A command calls `start()`, `result()` and `finish()` from `uhb/replies.py`, and everything it shows gets the same look.
 

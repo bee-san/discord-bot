@@ -1,11 +1,21 @@
+import base64
 import json
 
 import pytest
 
 from data.revshells import shells
 from uhb.errors import UserError
-from uhb.services import binaries, cracking, identify, revshells, tldr
+from uhb.services import binaries, cracking, encoding, revshells, tldr
 from uhb.services.binaries import Binaries
+from uhb.services.cracking import Weakpass
+from uhb.services.identify import Guess, read_identified
+from uhb.services.next_step import (
+    Action,
+    Step,
+    clean,
+    next_step,
+    step_after_decoding,
+)
 
 MD5 = "5f4dcc3b5aa765d61d8327deb882cf99"
 
@@ -13,45 +23,175 @@ MD5 = "5f4dcc3b5aa765d61d8327deb882cf99"
 # cracking
 
 
-async def test_crack(http):
-    http.answers[cracking.URL.format(hash=MD5)] = json.dumps(
-        {"type": "md5", "hash": MD5, "pass": "password"}
-    )
-    cracked = await cracking.crack(http, f" {MD5.upper()} ")
-    assert cracked.plaintext == "password"
-    assert cracked.hash_type == "MD5"
+@pytest.mark.parametrize(
+    "text",
+    [
+        f" {MD5.upper()} ",
+        f"admin:{MD5}",
+        f"Administrator:500:aad3b435b51404eeaad3b435b51404ee:{MD5}:::",
+        MD5 + "/../x",
+    ],
+)
+async def test_crack(http, text):
+    url = cracking.URL.format(hash=MD5)
+    http.answers[url] = json.dumps({"type": "md5", "hash": MD5, "pass": "password"})
+    cracked = await Weakpass(http).look_up(cracking.find_hash(text))
+    assert cracked == cracking.Cracked("password", "MD5")
+    assert http.requested == [url]
 
 
-async def test_an_unknown_hash(http):
-    with pytest.raises(UserError, match="not in the database"):
-        await cracking.crack(http, MD5)
+@pytest.mark.parametrize("text", ["", "hello", MD5[:-1], MD5 + "0", "g" * 32])
+def test_other_text_is_not_a_hash(text):
+    assert cracking.find_hash(text) is None
 
 
-@pytest.mark.parametrize("text", ["", "hello", MD5[:-1], MD5 + "/../x", "g" * 32])
-async def test_other_text_is_never_sent(http, text):
-    with pytest.raises(UserError, match="only look up"):
-        await cracking.crack(http, text)
-    assert http.requested == []
+async def test_weakpass_is_asked_once(http, monkeypatch):
+    weakpass = Weakpass(http)
+    assert await weakpass.look_up(MD5) is None
+    assert await weakpass.look_up(MD5) is None
+    assert len(http.requested) == 1
+
+    monkeypatch.setattr(cracking.time, "monotonic", lambda: float("inf"))
+    await weakpass.look_up(MD5)
+    assert len(http.requested) == 2
+
+
+async def test_the_cache_has_a_limit(http, monkeypatch):
+    monkeypatch.setattr(cracking, "CACHE_SIZE", 2)
+    weakpass = Weakpass(http)
+    for digest in ("a", "b", "c", "a"):
+        await weakpass.look_up(digest)
+    assert len(http.requested) == 4
+    assert len(weakpass._cache) == 2
 
 
 # identify
 
 
-async def test_identify_a_hash():
-    identified = await identify.identify(MD5)
-    assert identified.hashes[0] == "MD5 (hashcat 0, john raw-md5)"
-    assert len(identified.hashes) <= identify.MAX_RESULTS
+def test_a_part_of_a_longer_word_is_left_out():
+    text = "mail admin@example.com now"
+    matches = [("example.com", "Link"), ("admin@example.com", "Email")]
+    identified = read_identified(
+        text,
+        {
+            "guesses": [],
+            "inside": [{"matched": m, "name": name} for m, name in matches],
+            "parts": [{"text": MD5, "kind": "Hexadecimal"}, {"text": text, "kind": ""}],
+        },
+    )
+    assert identified.inside == (f"{MD5}: could be a hash", "admin@example.com: Email")
+    assert identified.has_encoded_part
 
 
-async def test_identify_a_flag():
-    identified = await identify.identify("THM{hello}")
-    assert any("TryHackMe Flag" in name for name in identified.others)
+# next step
 
 
-@pytest.mark.parametrize("text", ["zzz nope", "   "])
-async def test_nothing_to_identify(text):
-    with pytest.raises(UserError):
-        await identify.identify(text)
+def guess(kind, confidence=0.6, preview=""):
+    return Guess(kind, "name", confidence, preview=preview)
+
+
+@pytest.mark.parametrize(
+    ("text", "guesses", "step"),
+    [
+        (MD5, [guess("hash")], Step(Action.CRACK, MD5)),
+        (f"admin:{MD5}", [guess("random")], Step(Action.CRACK, MD5)),
+        # 16 letters in hex are as long as an MD5 hash.
+        ("61" * 16, [guess("encoding", 0.92)], Step(Action.DECODE, "61" * 16)),
+        ("aGk=", [guess("encoding")], Step(Action.DECODE, "aGk=")),
+        ("zzz", [guess("random")], None),
+        ("hello", [guess("plaintext"), guess("cipher")], None),
+        ("hello", [], None),
+    ],
+)
+def test_the_next_step(text, guesses, step):
+    assert next_step(text, guesses) == step
+
+
+def test_an_encoded_part_can_be_decoded():
+    step = next_step("see aGk=", [guess("plaintext")], has_encoded_part=True)
+    assert step == Step(Action.DECODE, "see aGk=")
+
+
+def test_a_hash_below_an_encoding_can_be_cracked():
+    guesses = [guess("encoding", preview=MD5)]
+    assert step_after_decoding("NWY0", guesses) == Step(Action.CRACK, MD5)
+    assert step_after_decoding("NWY0", []) is None
+
+
+@pytest.mark.parametrize("text", [" aGk= ", "`aGk=`", "```aGk=```", "```\naGk=\n```"])
+def test_the_code_formatting_is_taken_off(text):
+    assert clean(text) == "aGk="
+
+
+def test_other_backticks_stay():
+    assert clean("`a` and `b`") == "`a` and `b`"
+
+
+@pytest.mark.parametrize("text", ["  ", "``` ```"])
+def test_nothing_to_read(text):
+    with pytest.raises(UserError, match="Enter some text"):
+        clean(text)
+
+
+# encoding
+
+
+@pytest.mark.parametrize(
+    ("format", "encoded"),
+    [
+        ("Base64", "SGkg8J+Riw=="),
+        ("Hex", "486920f09f918b"),
+        ("ROT13", "Uv 👋"),
+    ],
+)
+def test_encode(format, encoded):
+    assert encoding.ENCODERS[format]("Hi 👋") == encoded
+
+
+def test_morse():
+    assert encoding.ENCODERS["Morse"]("Hi you!") == ".... .. / -.-- --- ..- -.-.--"
+    with pytest.raises(UserError, match="no sign for ~ É"):
+        encoding.ENCODERS["Morse"]("é~~")
+
+
+def test_hash_text():
+    lines = encoding.hash_text("password").splitlines()
+    assert lines[0] == f"MD5     {MD5}"
+    assert [line.split()[0] for line in lines] == ["MD5", "SHA1", "SHA256", "SHA512"]
+
+
+def token(header, payload):
+    parts = (base64.urlsafe_b64encode(part.encode()) for part in (header, payload))
+    return ".".join([*(part.decode().rstrip("=") for part in parts), "sig"])
+
+
+def test_jwt():
+    header, payload = encoding.read_jwt(
+        "Bearer " + token('{"alg":"HS256"}', '{"name":"Zoë??>"}')
+    )
+    assert json.loads(header) == {"alg": "HS256"}
+    assert '"name": "Zoë??>"' in payload
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("hello", "isn't a JSON Web Token"),
+        ("a.b.c.d.e", "encrypted"),
+        ("a.b.c", "header of this token can't be read"),
+        (token("{}", "nope"), "payload of this token can't be read"),
+        (token("{}", "[" * 2900), "payload of this token can't be read"),
+        ("é.é.é", "header"),
+    ],
+)
+def test_not_a_jwt(text, message):
+    with pytest.raises(UserError, match=message):
+        encoding.read_jwt(text)
+
+
+def test_half_a_surrogate_pair_can_be_sent():
+    _, payload = encoding.read_jwt(token("{}", '"\\ud83d"'))
+    assert payload.encode()
 
 
 # binaries

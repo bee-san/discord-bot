@@ -79,6 +79,11 @@ def answer(title: str, text: str, *, source: str | None = None) -> discord.Embed
     return _embed("◈", title, f"{text}\n{status}", GREEN)
 
 
+def hint(title: str, text: str) -> discord.Embed:
+    """Something else than an answer that helps: what this is, and what to do next."""
+    return _embed("◆", title, text[:MAX_TEXT], CYAN)
+
+
 def error(text: str) -> discord.Embed:
     return _embed("✕", SIGNAL_LOST, text[:MAX_TEXT], RED)
 

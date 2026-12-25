@@ -34,7 +34,7 @@ PICTURES = (
         "ciphey",
         "5958523059574e724948526f5a534277624746755a585167595851675a474633626977675957356b49474a796157356e49484e7559574e7263773d3d",
     ),
-    ("crack", "Crypto", "crack", "5f4dcc3b5aa765d61d8327deb882cf99"),
+    ("crack", "Crypto", "ciphey", "3941de2b1cfbe343743c5a8b7b45f63a"),
     ("help", "Help", "help", None),
     ("error", "Crypto", "crack", "0123456789abcdef0123456789abcdef"),
 )
@@ -56,6 +56,8 @@ pre { border: 1px solid #232428; padding: 7px; margin: 4px 0; white-space: pre-w
   overflow-wrap: anywhere; }
 code { padding: 1px 3px; }
 a { color: #00a8fc; text-decoration: none; }
+.button { display: inline-block; background: #5865f2; color: #fff; font-size: 14px;
+  font-weight: 500; border-radius: 8px; padding: 6px 16px; margin: 2px 0 10px; }
 </style>%s"""
 
 
@@ -75,7 +77,11 @@ def markdown(text: str) -> str:
     return "".join(parts)
 
 
-def draw(embed: discord.Embed) -> str:
+def draw(embed: discord.Embed, view: discord.ui.View | None) -> str:
+    buttons = "".join(
+        f'<div class="button">{html.escape(button.label)}</div>'
+        for button in (view.children if view else ())
+    )
     fields = "".join(
         f'<div class="name">{html.escape(field.name)}</div>{markdown(field.value)}'
         for field in embed.fields
@@ -84,30 +90,47 @@ def draw(embed: discord.Embed) -> str:
         f'<div class="embed" style="border-color: {embed.colour}">'
         f'<div class="title">{html.escape(embed.title)}</div>'
         f"{markdown(embed.description)}{fields}"
-        f'<div class="footer">{html.escape(embed.footer.text)}</div></div>'
+        f'<div class="footer">{html.escape(embed.footer.text)}</div></div>{buttons}'
     )
+
+
+def fake_interaction() -> MagicMock:
+    interaction = MagicMock(extras={})
+    interaction.user.id = 1
+    interaction.response.send_message = AsyncMock()
+    interaction.edit_original_response = AsyncMock()
+    interaction.followup.send = AsyncMock()
+    return interaction
+
+
+def shown(interaction: MagicMock) -> list[tuple[discord.Embed, discord.ui.View | None]]:
+    """The embeds that an interaction showed, in order, with their buttons."""
+    calls = (
+        interaction.response.send_message.await_args_list
+        + interaction.edit_original_response.await_args_list
+        + interaction.followup.send.await_args_list
+    )
+    changes = [call.kwargs for call in calls if "embed" in call.kwargs]
+    return [(change["embed"], change.get("view")) for change in changes]
 
 
 async def replies(
     bot: UltimateHackingBot, cog_name: str, command: str, text: str | None
-) -> list[discord.Embed]:
-    """Run a command and return the embeds it showed, in order."""
-    interaction = MagicMock(extras={})
-    interaction.response.send_message = AsyncMock()
-    interaction.edit_original_response = AsyncMock()
-    interaction.followup.send = AsyncMock()
+) -> list[tuple[discord.Embed, discord.ui.View | None]]:
+    """Run a command, press the button below its answer, and return all of it."""
+    interaction = fake_interaction()
     cog = bot.get_cog(cog_name)
     arguments = [] if text is None else [text]
     try:
         await getattr(cog, command).callback(cog, interaction, *arguments)
     except Exception as error:
         await fail(interaction, describe_error(interaction, error))
-    calls = (
-        interaction.response.send_message.await_args_list
-        + interaction.edit_original_response.await_args_list
-        + interaction.followup.send.await_args_list
-    )
-    return [call.kwargs["embed"] for call in calls]
+    answers = shown(interaction)
+    if view := answers[-1][1]:
+        pressed = fake_interaction()
+        await view.start(pressed)
+        answers += shown(pressed)[-1:]
+    return answers
 
 
 def screenshot(chromium: str, page: str, target: Path) -> None:
@@ -136,10 +159,11 @@ async def main(chromium: str) -> None:
     async with bot:
         await bot.setup_hook()
         for name, *command in PICTURES:
-            embeds = await replies(bot, *command)
-            # One picture shows the status too. The answer replaces it.
-            shown = embeds if name == "ciphey" else embeds[-1:]
-            page = PAGE % (WIDTH, "".join(draw(embed) for embed in shown))
+            answers = await replies(bot, *command)
+            # The answer replaces the status. One picture shows both, and another
+            # one has a button and what it leads to.
+            count = {"ciphey": 2, "crack": 2}.get(name, 1)
+            page = PAGE % (WIDTH, "".join(draw(*answer) for answer in answers[-count:]))
             await asyncio.to_thread(screenshot, chromium, page, DOCS / f"{name}.png")
 
 

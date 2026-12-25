@@ -1,5 +1,4 @@
 import asyncio
-import datetime
 import logging
 import os
 import signal
@@ -20,10 +19,19 @@ from uhb.bot import (
 )
 from uhb.config import Config
 from uhb.errors import UserError
-from uhb.services import cracking
-from uhb.services.ciphey import Decoded
 
-COMMANDS = {"binaries", "ciphey", "crack", "help", "identify", "revshells", "tldr"}
+COMMANDS = {
+    "binaries",
+    "ciphey",
+    "crack",
+    "encode",
+    "hash",
+    "help",
+    "identify",
+    "jwt",
+    "revshells",
+    "tldr",
+}
 TOKEN = "fake.token.for-tests"
 
 
@@ -93,41 +101,6 @@ async def test_a_command_answers(bot):
     assert "JACKING IN" in status["embed"].title
     assert status["ephemeral"] is False
     assert fake.edit_original_response.await_args.kwargs["embed"].title == "◈ zsh"
-
-
-async def test_ciphey_answers_with_the_path(bot):
-    cog = bot.get_cog("Crypto")
-    cog.ciphey_runner.decode = AsyncMock(
-        return_value=Decoded("hello", ("Base64", "Vigenere (key ```)"))
-    )
-    fake = interaction()
-    await cog.ciphey.callback(cog, fake, "x")
-    embed = fake.edit_original_response.await_args.kwargs["embed"]
-    assert embed.description.startswith("```\nhello\n```")
-    assert "Base64 → Vigenere" in embed.fields[0].value
-    assert embed.fields[0].value.count("```") == 2
-
-
-async def test_crack_names_its_source(bot, http):
-    digest = "5f4dcc3b5aa765d61d8327deb882cf99"
-    http.answers = {
-        cracking.URL.format(hash=digest): '{"type":"md5","pass":"password"}'
-    }
-    bot.http_client, real = http, bot.http_client
-    fake = interaction()
-    cog = bot.get_cog("Crypto")
-    await cog.crack.callback(cog, fake, digest)
-    bot.http_client = real
-    embed = fake.edit_original_response.await_args.kwargs["embed"]
-    assert embed.title == "◈ Cracked MD5"
-    assert "Source: [Weakpass](https://weakpass.com)" in embed.description
-
-
-async def test_identify_answers(bot):
-    fake = interaction()
-    cog = bot.get_cog("Crypto")
-    await cog.identify.callback(cog, fake, "5f4dcc3b5aa765d61d8327deb882cf99")
-    assert "MD5" in fake.edit_original_response.await_args.kwargs["embed"].description
 
 
 def test_a_user_error_is_shown_and_its_text_is_not_logged(caplog):
@@ -263,14 +236,20 @@ async def test_the_http_client_uses_the_settings():
 
 async def test_cooldowns_come_from_the_settings(bot):
     bot.config = Config(token=TOKEN, cooldown_seconds=7)
-    command = bot.tree.get_command("ciphey")
-    now = datetime.datetime.now(datetime.UTC)
-    fake = SimpleNamespace(client=bot, user=SimpleNamespace(id=99), created_at=now)
+    await bot.reload_extension("cogs.cryptography")
+    cog = bot.get_cog("Crypto")
+    cog.decode = AsyncMock()
+    fake = interaction()
     for _ in range(3):
-        await command.checks[0](fake)
+        await cog.ciphey.callback(cog, fake, "x")
     with pytest.raises(app_commands.CommandOnCooldown) as caught:
-        await command.checks[0](fake)
-    assert caught.value.retry_after == pytest.approx(7, abs=0.1)
+        await cog.ciphey.callback(cog, fake, "x")
+    assert caught.value.retry_after == pytest.approx(7, abs=0.5)
+    assert cog.decode.await_count == 3
+
+    somebody_else = interaction()
+    somebody_else.user.id = 99
+    await cog.ciphey.callback(cog, somebody_else, "x")
 
 
 def test_main_without_a_token(monkeypatch, quiet, capsys):

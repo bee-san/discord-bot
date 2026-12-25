@@ -41,3 +41,8 @@ jobs:
           code=0
           docker run --rm uhb || code=$?
           test "$code" -eq 78
+      - name: The worker runs in the image
+        run: |
+          echo '{"task": "identify", "text": "aGVsbG8gdGhlcmUgZ2VuZXJhbA=="}' |
+            docker run --rm -i uhb python -I uhb/services/worker.py |
+            grep '"name": "Base64"'

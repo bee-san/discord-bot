@@ -1,112 +1,193 @@
-"""Decode text with the Ciphey command from the `ciphey` package.
+"""Decode and identify text with Ciphey, in a process that can be killed.
 
-Ciphey runs in a process of its own: a search uses a lot of CPU and memory, and a
-process can be killed when it takes too long.
+uhb/services/worker.py is the other end of that process.
 """
 
 import asyncio
 import json
 import os
-import shutil
+import re
+import signal
 import sys
+import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from uhb.errors import UserError
+from uhb.services.identify import Guess, HashType, Identified, read_identified
 
 SEARCH_SECONDS = 10
+IDENTIFY_SECONDS = 10
 # Ciphey stops by itself after the search timeout. This is for when it doesn't.
 KILL_GRACE_SECONDS = 5
+# How long to wait for the searches of other people.
+QUEUE_SECONDS = 30
 MAX_PARALLEL = 2
 RAYON_THREADS = "2"
 
-OUT_OF_TIME = (
-    "Ciphey ran out of time before it found an answer. Try a shorter part of the text."
-)
+# -I keeps this folder out of the import path: ciphey.py would hide the package.
+WORKER = (sys.executable, "-I", str(Path(__file__).with_name("worker.py")))
+
+# Ciphey writes most names as people do, but not these.
+_NAMES = {
+    "a1z26": "A1Z26",
+    "atbash": "Atbash",
+    "caesar": "Caesar",
+    "railfence": "Rail fence",
+    "rot18": "ROT18",
+    "rot47": "ROT47",
+    "simplesubstitution": "Simple substitution",
+}
 
 
 @dataclass(frozen=True)
-class Decoded:
-    plaintext: str
-    path: tuple[str, ...]
+class Part:
+    """An encoded part of a longer text. Without a path, it wasn't solved."""
+
+    text: str
+    plaintext: str = ""
+    path: tuple[str, ...] = ()
 
 
-def find_ciphey() -> str:
-    """Prefer the command that belongs to the running Python environment."""
-    local = Path(sys.executable).with_name("ciphey")
-    command = str(local) if local.is_file() else shutil.which("ciphey")
-    if command is None:
-        raise RuntimeError("The ciphey command is not installed")
-    return command
+@dataclass(frozen=True)
+class Answer:
+    # "plain" is a text that can be read without decoding it.
+    status: Literal["decoded", "plain", "not_found", "timed_out"]
+    seconds: float
+    plaintext: str = ""
+    path: tuple[str, ...] = ()
+    confidence: float = 0.0
+    # What a plain text is, for example "Words" or "UUID".
+    kind: str = ""
+    # The encoded parts of a plain text.
+    parts: tuple[Part, ...] = ()
+    # What the text could be, best first, if there is no plaintext.
+    hashes: tuple[HashType, ...] = ()
+    guesses: tuple[Guess, ...] = ()
 
 
-def parse_answer(output: bytes) -> Decoded:
-    """Read the JSON that `ciphey --json` prints."""
-    answer = json.loads(output)
+def _step(step: dict) -> str:
+    name, key = step["decoder"], step["key"]
+    if name == "Hash":
+        return f"{key} hash of a common password"
+    name = _NAMES.get(name, name)
+    # The "key" of a JWT is its header.
+    return name if key is None or name == "JWT" else f"{name} (key {key})"
+
+
+def _path(answer: dict) -> tuple[str, ...]:
+    return tuple(_step(step) for step in answer["path"])
+
+
+def read_answer(answer: dict, seconds: float) -> Answer:
+    """Turn the answer of the worker into what the commands need."""
     status = answer["status"]
-    if status == "timed_out":
-        raise UserError(OUT_OF_TIME)
     if status != "decoded":
-        raise UserError(
-            "Ciphey could not decode this text. Check that nothing is missing from it, "
-            "or try `/identify`."
+        return Answer(
+            status,
+            seconds,
+            hashes=tuple(map(HashType.read, answer.get("hash_candidates", ()))),
+            guesses=tuple(map(Guess.read, answer["guesses"])),
         )
-
-    path = tuple(
-        f"{step['decoder']} (key {step['key']})" if step["key"] else step["decoder"]
-        for step in answer["path"]
+    path = _path(answer)
+    return Answer(
+        "decoded" if path else "plain",
+        seconds,
+        plaintext=answer["plaintext"],
+        path=path,
+        confidence=answer["confidence"],
+        kind=answer["identified_as"] or "",
+        parts=tuple(
+            Part(part["text"], part["answer"]["plaintext"] or "", _path(part["answer"]))
+            for part in answer.get("parts", ())
+        ),
     )
-    if not path:
-        raise UserError(
-            "This already looks like plaintext, so there is nothing to decode."
-        )
-    return Decoded(answer["plaintext"], path)
+
+
+def crib_pattern(crib: str) -> str:
+    """A regex for Ciphey that finds these words, in capitals or not."""
+    return f"(?i){re.escape(crib)}"
 
 
 class Ciphey:
     def __init__(
         self,
-        command: str | None = None,
+        command: Sequence[str] = WORKER,
         *,
         timeout: int = SEARCH_SECONDS,
         max_parallel: int = MAX_PARALLEL,
     ) -> None:
-        self._command = command or find_ciphey()
-        self._timeout = timeout
-        self._kill_after = timeout + KILL_GRACE_SECONDS
+        self._command = command
+        self._timeout = timeout  # Ciphey only takes whole seconds
         self._slots = asyncio.Semaphore(max_parallel)
 
-    async def decode(self, text: str) -> Decoded:
-        async with self._slots:
-            return parse_answer(await self._run(text))
+    async def decode(self, text: str, crib: str | None = None) -> Answer:
+        """Search for the plaintext. `crib` is something that is in it."""
+        request = {"task": "decode", "text": text, "timeout": self._timeout}
+        if crib:
+            request["crib"] = crib_pattern(crib)
+        try:
+            answer, seconds = await self._run(
+                request, self._timeout + KILL_GRACE_SECONDS
+            )
+        except TimeoutError:
+            return Answer("timed_out", self._timeout)
+        return read_answer(answer, seconds)
 
-    async def _run(self, text: str) -> bytes:
+    async def identify(self, text: str) -> Identified:
+        """Say what a text could be, without searching for its plaintext."""
+        try:
+            answer, _ = await self._run(
+                {"task": "identify", "text": text}, IDENTIFY_SECONDS
+            )
+        except TimeoutError as error:
+            raise UserError(
+                "It took too long to find out what this is. Try a shorter part of it."
+            ) from error
+        return read_identified(text, answer)
+
+    async def _run(self, request: dict, kill_after: float) -> tuple[dict, float]:
+        try:
+            async with asyncio.timeout(QUEUE_SECONDS):
+                await self._slots.acquire()
+        except TimeoutError as error:
+            raise UserError(
+                "Too many people are decoding something. Try again in a minute."
+            ) from error
+        try:
+            started = time.monotonic()
+            answer = await self._ask_worker(request, kill_after)
+            return answer, time.monotonic() - started
+        finally:
+            self._slots.release()
+
+    async def _ask_worker(self, request: dict, kill_after: float) -> dict:
         # The text goes through stdin, because other users of the machine can
         # read the arguments of a process.
         process = await asyncio.create_subprocess_exec(
-            self._command,
-            "--json",
-            "--cracking-timeout",
-            str(self._timeout),  # Ciphey only takes whole seconds
-            "--file",
-            "/dev/stdin",
+            *self._command,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
             env={**_environment(), "RAYON_NUM_THREADS": RAYON_THREADS},
         )
         try:
-            async with asyncio.timeout(self._kill_after):
-                output, _ = await process.communicate(text.encode())
-        except TimeoutError as error:
-            raise UserError(OUT_OF_TIME) from error
+            async with asyncio.timeout(kill_after):
+                output, _ = await process.communicate(json.dumps(request).encode())
         finally:
             if process.returncode is None:
                 process.kill()
                 await process.wait()
-        if not output:
-            raise RuntimeError(f"ciphey exited with {process.returncode} and no answer")
-        return output
+        if process.returncode == -signal.SIGABRT:
+            # Rust ends the process like this when it can't get more memory.
+            raise UserError(
+                "This text needs too much memory to decode. Try a shorter part of it."
+            )
+        if process.returncode != 0:
+            raise RuntimeError(f"The Ciphey worker exited with {process.returncode}")
+        return json.loads(output)
 
 
 def _environment() -> dict[str, str]:

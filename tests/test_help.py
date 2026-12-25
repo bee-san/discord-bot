@@ -33,7 +33,10 @@ async def test_help_lists_the_commands_by_category(bot):
         "**Crypto**",
         "`/ciphey text`: Decode or decrypt text without knowing how",
         "`/crack hash`: Look up the password behind a hash",
+        "`/encode format text`: Write text in Base64, hex, ROT13 or Morse code",
+        "`/hash text`: Hash text with MD5, SHA-1, SHA-256 and SHA-512",
         "`/identify text`: Find out what a hash or other text could be",
+        "`/jwt token`: Read a JSON Web Token without its key",
     ]
     assert research.startswith("**Research**\n`/binaries name`")
     assert embed.footer.text == theme.FOOTER
