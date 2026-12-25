@@ -1,9 +1,16 @@
-FROM rust:1-slim-bookworm as builder
-WORKDIR /app
-COPY ./ ./
-RUN cargo build --release
+FROM python:3.13-slim
 
-FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
-COPY --from=builder /app/target/release/ultimate_hacking_bot /usr/local/bin/
-CMD ["ultimate_hacking_bot"]
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir --require-hashes --only-binary :all: -r requirements.txt
+COPY main.py config.toml ./
+COPY cogs cogs
+COPY data data
+COPY uhb uhb
+
+RUN useradd --create-home uhb
+USER uhb
+
+CMD ["python", "main.py"]
