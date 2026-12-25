@@ -23,7 +23,7 @@ from uhb.typed import TypedRequest
 logger = logging.getLogger(__name__)
 
 EXTENSIONS = ("cogs.cryptography", "cogs.help", "cogs.research")
-ISSUES_URL = "https://github.com/bee-san/Ultimate-hacking-bot/issues"
+ISSUES_URL = "https://github.com/bee-san/discord-bot/issues"
 
 # EX_CONFIG of sysexits.h. A restart can't fix a missing or wrong token, so a
 # service manager can be told not to restart on this code.

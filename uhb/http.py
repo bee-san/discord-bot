@@ -14,8 +14,7 @@ logger = logging.getLogger(__name__)
 TIMEOUT_SECONDS = 10.0
 MAX_BYTES = 5 * 1024 * 1024
 USER_AGENT = (
-    f"UltimateHackingBot/{__version__} "
-    "(+https://github.com/bee-san/Ultimate-hacking-bot)"
+    f"UltimateHackingBot/{__version__} (+https://github.com/bee-san/discord-bot)"
 )
 
 

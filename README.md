@@ -1,9 +1,9 @@
-# Ultimate-hacking-bot
+# Ultimate Hacking Bot
 
 ![Ultimate Hacking Bot](assets/banner.png)
 
 [![Discord](https://img.shields.io/discord/754001738184392704?logo=discord&label=Discord)](https://discord.skerritt.blog)
-[![CI](https://github.com/bee-san/Ultimate-hacking-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/bee-san/Ultimate-hacking-bot/actions/workflows/ci.yml)
+[![CI](https://github.com/bee-san/discord-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/bee-san/discord-bot/actions/workflows/ci.yml)
 
 The UHB provides infosec tools, all in one place available to everyone.
 
@@ -166,6 +166,10 @@ Logging goes through the standard `logging` module (`uhb/logging_config.py` sets
 Every failed slash command is answered with an embed by `CommandTree.on_error` in `uhb/bot.py`: user errors show their text, cooldowns and missing permissions get a plain message, bad arguments and unknown commands get a hint to try again, and anything unexpected is logged with a full traceback and an 8-character reference that is shown to the user. The error takes the place of the status message, but never of an answer that is already there. What a person typed is not logged, though the traceback of a bug in a slash command can repeat part of it. For a command without a slash, the traceback comes without the text of the error. Exceptions in event listeners are logged by `on_error`.
 
 Background loops should use `@logged_loop(...)` from `uhb/tasks.py` instead of `@tasks.loop(...)`: an exception in the body is logged with its traceback and the loop keeps running, where `discord.ext.tasks` would stop it.
+
+## The bot that was here before
+
+Until December 2026, this repository had a bot written in Rust, with `$ares`, `$ciphey` and `$what`. Its code is on the branch [`old-rust-bot`](https://github.com/bee-san/discord-bot/tree/old-rust-bot). The bot of today comes from [Ultimate-hacking-bot](https://github.com/bee-san/Ultimate-hacking-bot), with its history.
 
 ## Licence
 
