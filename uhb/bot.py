@@ -3,22 +3,25 @@
 import asyncio
 import contextlib
 import logging
+import os
 import signal
+import sys
 import uuid
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
+from uhb import replies, theme
 from uhb.config import Config, load_config
 from uhb.errors import ConfigError, UserError
 from uhb.http import HttpClient
 from uhb.logging_config import setup_logging
-from uhb.replies import error_embed
 
 logger = logging.getLogger(__name__)
 
-EXTENSIONS = ("cogs.cryptography", "cogs.research")
+EXTENSIONS = ("cogs.cryptography", "cogs.help", "cogs.research")
+ISSUES_URL = "https://github.com/bee-san/Ultimate-hacking-bot/issues"
 
 # EX_CONFIG of sysexits.h. A restart can't fix a missing or wrong token, so a
 # service manager can be told not to restart on this code.
@@ -43,7 +46,10 @@ def _unexpected(error: Exception, where: str) -> str:
     """Log an unexpected error with a reference and return the user's message."""
     reference = uuid.uuid4().hex[:8]
     logger.error("%s failed (reference %s)", where, reference, exc_info=error)
-    return f"Something went wrong. Reference: `{reference}`"
+    return (
+        "Something went wrong in the bot. Try again. If it keeps happening, "
+        f"[report it]({ISSUES_URL}) with the reference `{reference}`."
+    )
 
 
 class CommandTree(app_commands.CommandTree):
@@ -59,14 +65,7 @@ class CommandTree(app_commands.CommandTree):
         where = _interaction_context(interaction)
         try:
             # The interaction may have expired, then nobody can be told.
-            if interaction.response.is_done():
-                await interaction.followup.send(
-                    embed=error_embed(message), ephemeral=True
-                )
-            else:
-                await interaction.response.send_message(
-                    embed=error_embed(message), ephemeral=True
-                )
+            await replies.fail(interaction, message)
         except discord.HTTPException:
             logger.debug("%s: could not send the error message", where, exc_info=True)
 
@@ -92,16 +91,19 @@ def describe_error(
         logger.info("%s: missing permissions %s", where, error.missing_permissions)
         return (
             f"You need the {_permissions(error.missing_permissions)} permission "
-            "to use this command."
+            "to use this command. A server admin can give it to you."
         )
     if isinstance(error, app_commands.BotMissingPermissions):
         logger.warning(
             "%s: bot is missing permissions %s", where, error.missing_permissions
         )
-        return f"I need the {_permissions(error.missing_permissions)} permission to do that."
+        return (
+            f"I need the {_permissions(error.missing_permissions)} permission "
+            "to do that. A server admin can give it to me."
+        )
     if isinstance(error, app_commands.NoPrivateMessage):
         logger.info("%s: used in a direct message", where)
-        return "This command only works in a server."
+        return "This command only works in a server. Use it there."
     if isinstance(error, app_commands.TransformerError):
         logger.info("%s: bad argument", where)
         return (
@@ -109,7 +111,7 @@ def describe_error(
         )
     if isinstance(error, app_commands.CheckFailure):
         logger.info("%s: check failed: %s", where, error)
-        return "You can't use this command here."
+        return "You can't use this command here. Try another channel."
     if isinstance(error, app_commands.CommandNotFound):
         logger.info("%s: unknown command", where)
         return "Unknown command. Try again in a moment."
@@ -215,6 +217,8 @@ def main() -> int:
     # The bot doesn't use voice, so its missing libraries are not worth a warning.
     discord.VoiceClient.warn_nacl = False
     discord.VoiceClient.warn_dave = False
+    colour = sys.stderr.isatty() and "NO_COLOR" not in os.environ
+    print(theme.banner(colour=colour), file=sys.stderr)
     try:
         config = load_config()
         setup_logging(

@@ -20,6 +20,10 @@ KILL_GRACE_SECONDS = 5
 MAX_PARALLEL = 2
 RAYON_THREADS = "2"
 
+OUT_OF_TIME = (
+    "Ciphey ran out of time before it found an answer. Try a shorter part of the text."
+)
+
 
 @dataclass(frozen=True)
 class Decoded:
@@ -41,16 +45,21 @@ def parse_answer(output: bytes) -> Decoded:
     answer = json.loads(output)
     status = answer["status"]
     if status == "timed_out":
-        raise UserError("Ciphey ran out of time before it found an answer.")
+        raise UserError(OUT_OF_TIME)
     if status != "decoded":
-        raise UserError("Ciphey could not decode this text.")
+        raise UserError(
+            "Ciphey could not decode this text. Check that nothing is missing from it, "
+            "or try `/identify`."
+        )
 
     path = tuple(
         f"{step['decoder']} (key {step['key']})" if step["key"] else step["decoder"]
         for step in answer["path"]
     )
     if not path:
-        raise UserError("This already looks like plaintext.")
+        raise UserError(
+            "This already looks like plaintext, so there is nothing to decode."
+        )
     return Decoded(answer["plaintext"], path)
 
 
@@ -90,9 +99,7 @@ class Ciphey:
             async with asyncio.timeout(self._kill_after):
                 output, _ = await process.communicate(text.encode())
         except TimeoutError as error:
-            raise UserError(
-                "Ciphey ran out of time before it found an answer."
-            ) from error
+            raise UserError(OUT_OF_TIME) from error
         finally:
             if process.returncode is None:
                 process.kill()

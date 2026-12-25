@@ -47,18 +47,22 @@ class HttpClient:
                 async for chunk in response.content.iter_chunked(64 * 1024):
                     body += chunk
                     if len(body) > self._max_bytes:
-                        raise UserError(f"The answer from {host} is too big.")
+                        raise UserError(
+                            f"The answer from {host} is too big. Try something else."
+                        )
         except TimeoutError as error:
             logger.warning("%s timed out", host)
-            raise UserError(f"{host} took too long to answer.") from error
+            raise UserError(
+                f"{host} took too long to answer. Try again later."
+            ) from error
         except aiohttp.ClientResponseError as error:
             logger.warning("%s answered HTTP %s", host, error.status)
             raise UserError(
-                f"{host} answered with an error (HTTP {error.status})."
+                f"{host} answered with an error (HTTP {error.status}). Try again later."
             ) from error
         except aiohttp.ClientError as error:
             logger.warning("%s is unreachable: %s", host, type(error).__name__)
-            raise UserError(f"Could not reach {host}.") from error
+            raise UserError(f"Could not reach {host}. Try again later.") from error
         return body.decode("utf-8", errors="replace")
 
     async def get_json(self, url: str) -> object | None:
@@ -71,4 +75,6 @@ class HttpClient:
         except ValueError as error:
             host = URL(url).host
             logger.warning("%s sent something that isn't JSON", host)
-            raise UserError(f"Could not read the answer from {host}.") from error
+            raise UserError(
+                f"Could not read the answer from {host}. Try again later."
+            ) from error

@@ -4,8 +4,9 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from uhb import theme
 from uhb.bot import UltimateHackingBot
-from uhb.replies import result
+from uhb.replies import finish, result, start
 from uhb.services import revshells, tldr
 from uhb.services.binaries import Binaries
 
@@ -21,31 +22,52 @@ class Research(commands.Cog):
     @app_commands.command(description="Ways to abuse a binary (GTFOBins and LOLBAS)")
     @app_commands.describe(name="For example vim or certutil")
     async def binaries(self, interaction: discord.Interaction, name: Name) -> None:
-        await interaction.response.defer(ephemeral=self.hidden)
-        for binary in await self.binaries_lists.find(name):
-            reply = result(
-                f"{binary.name} ({binary.source})",
+        await start(
+            interaction,
+            theme.JACKING_IN,
+            "Looking this binary up in GTFOBins and LOLBAS.",
+            hidden=self.hidden,
+        )
+        replies = [
+            result(
+                binary.name,
                 binary.text,
                 code=True,
                 url=binary.url,
+                source=binary.source,
                 filename=f"{binary.name}.txt",
             )
-            await interaction.followup.send(**reply, ephemeral=self.hidden)
+            for binary in await self.binaries_lists.find(name)
+        ]
+        await finish(interaction, *replies, hidden=self.hidden)
 
     @app_commands.command(description="Short examples for a command line tool")
     @app_commands.describe(command="For example tar or git commit")
     async def tldr(self, interaction: discord.Interaction, command: Name) -> None:
-        await interaction.response.defer(ephemeral=self.hidden)
+        await start(
+            interaction,
+            theme.JACKING_IN,
+            "Looking this command up in tldr-pages.",
+            hidden=self.hidden,
+        )
         page = await tldr.find_page(self.bot.http_client, command)
-        await interaction.followup.send(**result(page.title, page.text, url=page.url))
+        reply = result(page.title, page.text, url=page.url, source="tldr-pages")
+        await finish(interaction, reply, hidden=self.hidden)
 
     @app_commands.command(description="Find a reverse shell")
     @app_commands.describe(name="For example bash, python or powershell")
     async def revshells(self, interaction: discord.Interaction, name: Name) -> None:
-        await interaction.response.defer(ephemeral=self.hidden)
-        for shell, command in revshells.find_shells(name):
-            reply = result(shell, command, code=True, filename="shell.txt")
-            await interaction.followup.send(**reply, ephemeral=self.hidden)
+        await start(
+            interaction,
+            theme.JACKING_IN,
+            "Looking for reverse shells with this name.",
+            hidden=self.hidden,
+        )
+        replies = [
+            result(shell, command, code=True, filename="shell.txt")
+            for shell, command in revshells.find_shells(name)
+        ]
+        await finish(interaction, *replies, hidden=self.hidden)
 
 
 async def setup(bot: UltimateHackingBot) -> None:

@@ -20,8 +20,10 @@ from uhb.bot import (
 )
 from uhb.config import Config
 from uhb.errors import UserError
+from uhb.services import cracking
+from uhb.services.ciphey import Decoded
 
-COMMANDS = {"binaries", "ciphey", "crack", "identify", "revshells", "tldr"}
+COMMANDS = {"binaries", "ciphey", "crack", "help", "identify", "revshells", "tldr"}
 TOKEN = "fake.token.for-tests"
 
 
@@ -36,13 +38,13 @@ async def bot(monkeypatch):
 
 
 def interaction(done=False):
-    fake = MagicMock()
+    fake = MagicMock(extras={})
     fake.command.qualified_name = "ciphey"
     fake.user.id = 123
     fake.guild.id = 456
     fake.response.is_done = lambda: done
     fake.response.send_message = AsyncMock()
-    fake.response.defer = AsyncMock()
+    fake.edit_original_response = AsyncMock()
     fake.followup.send = AsyncMock()
     return fake
 
@@ -87,15 +89,45 @@ async def test_a_command_answers(bot):
     fake = interaction()
     cog = bot.get_cog("Research")
     await cog.revshells.callback(cog, fake, "zsh")
-    fake.response.defer.assert_awaited_once_with(ephemeral=False)
-    assert fake.followup.send.await_args.kwargs["embed"].title == "zsh"
+    status = fake.response.send_message.await_args.kwargs
+    assert "JACKING IN" in status["embed"].title
+    assert status["ephemeral"] is False
+    assert fake.edit_original_response.await_args.kwargs["embed"].title == "◈ zsh"
+
+
+async def test_ciphey_answers_with_the_path(bot):
+    cog = bot.get_cog("Crypto")
+    cog.ciphey_runner.decode = AsyncMock(
+        return_value=Decoded("hello", ("Base64", "Vigenere (key ```)"))
+    )
+    fake = interaction()
+    await cog.ciphey.callback(cog, fake, "x")
+    embed = fake.edit_original_response.await_args.kwargs["embed"]
+    assert embed.description.startswith("```\nhello\n```")
+    assert "Base64 → Vigenere" in embed.fields[0].value
+    assert embed.fields[0].value.count("```") == 2
+
+
+async def test_crack_names_its_source(bot, http):
+    digest = "5f4dcc3b5aa765d61d8327deb882cf99"
+    http.answers = {
+        cracking.URL.format(hash=digest): '{"type":"md5","pass":"password"}'
+    }
+    bot.http_client, real = http, bot.http_client
+    fake = interaction()
+    cog = bot.get_cog("Crypto")
+    await cog.crack.callback(cog, fake, digest)
+    bot.http_client = real
+    embed = fake.edit_original_response.await_args.kwargs["embed"]
+    assert embed.title == "◈ Cracked MD5"
+    assert "Source: [Weakpass](https://weakpass.com)" in embed.description
 
 
 async def test_identify_answers(bot):
     fake = interaction()
-    cog = bot.get_cog("Cryptography")
+    cog = bot.get_cog("Crypto")
     await cog.identify.callback(cog, fake, "5f4dcc3b5aa765d61d8327deb882cf99")
-    assert "MD5" in fake.followup.send.await_args.kwargs["embed"].description
+    assert "MD5" in fake.edit_original_response.await_args.kwargs["embed"].description
 
 
 def test_a_user_error_is_shown_and_its_text_is_not_logged(caplog):
@@ -173,7 +205,7 @@ async def test_an_event_error_is_logged(bot, caplog):
 async def test_errors_are_answered_once(bot, done):
     fake = interaction(done)
     await bot.tree.on_error(fake, invoke_error(UserError("No.")))
-    used, unused = fake.response.send_message, fake.followup.send
+    used, unused = fake.response.send_message, fake.edit_original_response
     if done:
         used, unused = unused, used
     used.assert_awaited_once()
@@ -241,9 +273,10 @@ async def test_cooldowns_come_from_the_settings(bot):
     assert caught.value.retry_after == pytest.approx(7, abs=0.1)
 
 
-def test_main_without_a_token(monkeypatch, quiet):
+def test_main_without_a_token(monkeypatch, quiet, capsys):
     monkeypatch.delenv("DISCORD_TOKEN", raising=False)
     assert main() == EXIT_CONFIG
+    assert "ULTIMATE HACKING BOT" in capsys.readouterr().err
 
 
 def test_main_with_a_wrong_token(monkeypatch, quiet, caplog):

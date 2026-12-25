@@ -1,5 +1,7 @@
 # Ultimate-hacking-bot
 
+![Ultimate Hacking Bot](assets/banner.png)
+
 [![Discord](https://img.shields.io/discord/754001738184392704?logo=discord&label=Discord)](https://discord.skerritt.blog)
 [![CI](https://github.com/bee-san/Ultimate-hacking-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/bee-san/Ultimate-hacking-bot/actions/workflows/ci.yml)
 
@@ -13,6 +15,27 @@ The UHB provides infosec tools, all in one place available to everyone.
 | `/binaries name` | Shows ways to abuse a binary | [GTFOBins](https://gtfobins.org), [LOLBAS](https://lolbas-project.github.io) |
 | `/tldr command` | Shows short examples for a command line tool | [tldr-pages](https://github.com/tldr-pages/tldr) |
 | `/revshells name` | Finds a reverse shell | |
+| `/help` | Lists the commands | |
+
+## What it looks like
+
+A command first shows what it is doing, and the answer then takes the place of that message:
+
+![/ciphey shows DECRYPTING…, then the decoded text and the path to it](docs/ciphey.png)
+
+The answer comes first, with its source below it:
+
+![/crack shows the password behind an MD5 hash](docs/crack.png)
+
+Errors say what to do next:
+
+![SIGNAL LOST: the hash is not in the database of Weakpass](docs/error.png)
+
+`/help` lists every command by category:
+
+![/help lists the commands under Crypto and Research](docs/help.png)
+
+These pictures are drawn from the bot's real answers and are not screenshots of Discord.
 
 ## Run it
 
@@ -75,13 +98,17 @@ The bot checks the settings before it connects. A missing token, a token that do
 .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/pytest
 ```
 
-`uhb/services/` has what the commands do, without any Discord code. `cogs/` connects it to slash commands. Raise `UserError` for anything the user should read. The error handler shows it, and logs everything else as a bug.
+`uhb/services/` has what the commands do, without any Discord code. `cogs/` connects it to slash commands. `/help` reads the registered commands, so a new one appears by itself, under the name of its cog. Raise `UserError` for anything the user should read. The error handler shows it, and logs everything else as a bug.
+
+`uhb/theme.py` has the colours, the status lines and the embeds. A command calls `start()`, `result()` and `finish()` from `uhb/replies.py`, and everything it shows gets the same look.
+
+`assets/` has the app icon and the banner for the Discord developer portal, each as an SVG source and a PNG. To draw the pictures in this file again after a change to the look, run `.venv/bin/python docs/pictures.py CHROMIUM`, where `CHROMIUM` is the path of a Chromium or Chrome browser.
 
 ## Logging and errors
 
 Logging goes through the standard `logging` module (`uhb/logging_config.py` sets up the root logger once at start). Every line has the time, level, module name and message. By default it goes to stderr; set `UHB_LOG_FILE` to also write a rotating file.
 
-Every failed slash command is answered with an embed by `CommandTree.on_error` in `uhb/bot.py`: user errors show their text, cooldowns and missing permissions get a plain message, bad arguments and unknown commands get a hint to try again, and anything unexpected is logged with a full traceback and an 8-character reference that is shown to the user. What a person typed is not logged, though the traceback of a bug can repeat part of it. Exceptions in event listeners are logged by `on_error`.
+Every failed slash command is answered with an embed by `CommandTree.on_error` in `uhb/bot.py`: user errors show their text, cooldowns and missing permissions get a plain message, bad arguments and unknown commands get a hint to try again, and anything unexpected is logged with a full traceback and an 8-character reference that is shown to the user. The error takes the place of the status message, but never of an answer that is already there. What a person typed is not logged, though the traceback of a bug can repeat part of it. Exceptions in event listeners are logged by `on_error`.
 
 Background loops should use `@logged_loop(...)` from `uhb/tasks.py` instead of `@tasks.loop(...)`: an exception in the body is logged with its traceback and the loop keeps running, where `discord.ext.tasks` would stop it.
 

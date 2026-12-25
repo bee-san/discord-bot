@@ -7,6 +7,8 @@ ignore = ["E501"] # The formatter takes care of line length.
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "S105", "S106"]
+# It runs the browser that the caller names, and the token is a placeholder.
+"docs/pictures.py" = ["S106", "S603"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

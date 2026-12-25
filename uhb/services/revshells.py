@@ -27,5 +27,8 @@ def find_shells(query: str) -> list[tuple[str, str]]:
             if name not in names
         ]
     if not names:
-        raise UserError("I know no reverse shell with a name like this.")
+        raise UserError(
+            "I know no reverse shell with a name like this. "
+            "Try bash, python or powershell."
+        )
     return [(_NAMES[name], COMMANDS[_NAMES[name]]) for name in names[:MAX_RESULTS]]

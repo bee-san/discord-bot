@@ -27,7 +27,7 @@ def _identifier() -> pywhat.Identifier:
 def identify_text(text: str) -> Identified:
     text = text.strip()
     if not text:
-        raise UserError("There is nothing to identify.")
+        raise UserError("There is nothing to identify. Enter a hash or other text.")
     hashes = json.loads(runner.api_return_hashes_as_json([text]))[text]
     regexes = _identifier().identify(text)["Regexes"] or {}
     result = Identified(
@@ -42,7 +42,9 @@ def identify_text(text: str) -> Identified:
         )[:MAX_RESULTS],
     )
     if not result.hashes and not result.others:
-        raise UserError("I could not identify this text.")
+        raise UserError(
+            "I could not identify this text. If it is encoded, try `/ciphey`."
+        )
     return result
 
 

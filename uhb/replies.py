@@ -1,27 +1,47 @@
-"""How the bot's answers look."""
+"""Send answers: first a status, which then turns into the answer or an error."""
 
 import io
+from typing import Any
 
 import discord
 
-# Discord's limit for an embed description is 4096 characters. The rest is room
-# for the code block and the note about the attachment.
-MAX_TEXT = 3900
+from uhb import theme
 
-OK_COLOUR = discord.Colour.green()
-ERROR_COLOUR = discord.Colour.red()
-
-
-def code_block(text: str, language: str = "") -> str:
-    """Put text in a code block that it can't break out of."""
-    text = text.replace("```", "`\u200b`\u200b`")
-    return f"```{language}\n{text}\n```"
+# Set in Interaction.extras once the answer is there, so that an error after it
+# doesn't replace it.
+_ANSWERED = "answered"
 
 
-def error_embed(message: str) -> discord.Embed:
-    return discord.Embed(
-        title="Error", description=message[:MAX_TEXT], colour=ERROR_COLOUR
+async def start(
+    interaction: discord.Interaction, status: str, text: str, *, hidden: bool
+) -> None:
+    """Show at once that the command is running, and what it does."""
+    await interaction.response.send_message(
+        embed=theme.working(status, text), ephemeral=hidden
     )
+
+
+async def finish(
+    interaction: discord.Interaction, *results: dict[str, Any], hidden: bool
+) -> None:
+    """Turn the status into the first result, and send the others after it."""
+    first, *others = results
+    files = [first["file"]] if "file" in first else []
+    await interaction.edit_original_response(embed=first["embed"], attachments=files)
+    interaction.extras[_ANSWERED] = True
+    for other in others:
+        await interaction.followup.send(**other, ephemeral=hidden)
+
+
+async def fail(interaction: discord.Interaction, message: str) -> None:
+    """Show an error in place of the status, or by itself if there is none."""
+    embed = theme.error(message)
+    if not interaction.response.is_done():
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+    elif interaction.extras.get(_ANSWERED):
+        await interaction.followup.send(embed=embed, ephemeral=True)
+    else:
+        await interaction.edit_original_response(embed=embed)
 
 
 def result(
@@ -30,28 +50,25 @@ def result(
     *,
     code: bool = False,
     url: str | None = None,
+    source: str | None = None,
     filename: str = "result.txt",
-) -> dict:
-    """Build the arguments of a send() call.
+) -> dict[str, Any]:
+    """Build one result for finish().
 
     A text that is too long for an embed is cut, with the whole text attached.
     """
-    cut = len(text) > MAX_TEXT
-    # Cut before escaping, then again after it, because escaping adds characters.
-    description = text[:MAX_TEXT]
     if code:
-        description = code_block(description)
-        if len(description) > MAX_TEXT + 100:
-            description = code_block(text[: MAX_TEXT // 2])
-            cut = True
+        cut = len(theme.escape_code(text)) > theme.MAX_TEXT
+        description = theme.code_block(text)
+    else:
+        cut = len(text) > theme.MAX_TEXT
+        description = text[: theme.MAX_TEXT]
     if cut:
         description += f"\nThe full text is in {filename}."
 
-    reply = {
-        "embed": discord.Embed(
-            title=title[:256], description=description, url=url, colour=OK_COLOUR
-        )
-    }
+    embed = theme.answer(title, description, source=source)
+    embed.url = url
+    reply: dict[str, Any] = {"embed": embed}
     if cut:
         reply["file"] = discord.File(io.BytesIO(text.encode()), filename=filename)
     return reply

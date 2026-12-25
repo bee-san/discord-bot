@@ -94,7 +94,9 @@ class Catalogue:
                 try:
                     data = await self._http.get_json(self._url)
                     if data is None:
-                        raise UserError("The list of binaries has moved.")
+                        raise UserError(
+                            "The list of binaries has moved, so the bot needs an update."
+                        )
                     self._index = self._build(data)
                 except UserError:
                     # An old list is better than none.
@@ -126,5 +128,5 @@ def _not_found(name: str, names: set[str]) -> str:
     message = "This binary is not in GTFOBins or LOLBAS."
     similar = get_close_matches(name, sorted(names), n=3)
     if similar:
-        message += f" Did you mean {', '.join(similar)}?"
-    return message
+        return f"{message} Did you mean {', '.join(similar)}?"
+    return f"{message} Check the spelling, or try `/tldr`."

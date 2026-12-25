@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>A hooded figure whose face is a command prompt, inside a cipher wheel</title>
+  <defs><clipPath id="wheel"><circle cx="512" cy="512" r="404"/></clipPath></defs>
+  <path fill="#0b0f14" d="M0 0h1024v1024H0z"/>
+  <g fill="none" stroke="#00f0ff">
+    <circle cx="512" cy="512" r="410" stroke-width="20"/>
+    <path stroke-width="22" d="M618.7 79L629.3 36.2M719.3 117.1L739.7 78.1M807.8 178.2L836.9 145.2M879.1 258.6L915.3 233.6M929 353.8L970.2 338.2M954.7 458.2L998.4 452.9M954.7 565.8L998.4 571.1M929 670.2L970.2 685.8M879.1 765.4L915.3 790.4M807.8 845.8L836.9 878.8M719.3 906.9L739.7 945.9M618.7 945L629.3 987.8M512 958L512 1002M405.3 945L394.7 987.8M304.7 906.9L284.3 945.9M216.2 845.8L187.1 878.8M144.9 765.4L108.7 790.4M95 670.2L53.8 685.8M69.3 565.8L25.6 571.1M69.3 458.2L25.6 452.9M95 353.8L53.8 338.2M144.9 258.6L108.7 233.6M216.2 178.2L187.1 145.2M304.7 117.1L284.3 78.1M405.3 79L394.7 36.2"/>
+  </g>
+  <path fill="#ff2bd6" d="M464 16h96L512 108z"/>
+  <g clip-path="url(#wheel)" stroke="#00f0ff" stroke-width="28" stroke-linejoin="round">
+    <path fill="#14202c" d="M512 160C676 182 766 330 768 512C770 650 840 730 980 780V1024H44V780C184 730 254 650 256 512C258 330 348 182 512 160z"/>
+    <path fill="#0b0f14" d="M512 286C626 304 684 404 684 520C684 644 612 746 512 780C412 746 340 644 340 520C340 404 398 304 512 286z"/>
+  </g>
+  <g fill="none" stroke-width="46" stroke-linecap="square">
+    <path stroke="#ff2bd6" d="M412 452L486 522L412 592"/>
+    <path stroke="#39ff14" d="M546 592H622"/>
+  </g>
+</svg>

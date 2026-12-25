@@ -22,9 +22,13 @@ async def crack(http: HttpClient, text: str) -> Cracked:
     digest = text.strip().lower()
     if not _SUPPORTED.fullmatch(digest):
         raise UserError(
-            "I can only look up MD5, NTLM, SHA-1 and SHA-256 hashes, written in hex."
+            "I can only look up MD5, NTLM, SHA-1 and SHA-256 hashes, written in hex. "
+            "`/identify` can say what this is."
         )
     answer = await http.get_json(URL.format(hash=digest))
     if answer is None:
-        raise UserError("This hash is not in the database.")
+        raise UserError(
+            "This hash is not in the database of Weakpass. Check that it is complete, "
+            "or try hashcat with a word list."
+        )
     return Cracked(plaintext=answer["pass"], hash_type=answer["type"].upper())

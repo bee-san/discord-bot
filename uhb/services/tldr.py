@@ -24,7 +24,7 @@ def page_name(command: str) -> str:
     """tldr-pages names the page of `git commit` git-commit."""
     name = "-".join(command.lower().split())
     if not _NAME.fullmatch(name):
-        raise UserError("This is not the name of a command.")
+        raise UserError("This is not the name of a command. Try tar or git commit.")
     return name
 
 
@@ -46,4 +46,4 @@ async def find_page(http: HttpClient, command: str) -> Page:
         markdown = await http.get_text(RAW_URL.format(page=page))
         if markdown is not None:
             return parse_page(markdown, name, PAGE_URL.format(page=page))
-    raise UserError("There is no tldr page for this command.")
+    raise UserError("There is no tldr page for this command. Check the spelling.")
