@@ -13,10 +13,9 @@ async-safe patterns throughout.
 
 ## Intents
 
-- Explicit `discord.Intents(guilds=True)` in `uhb/bot.py`. The bot is slash
-  commands only, so no privileged intents are requested.
-- The old `Intents.default()` + `members` + `message_content` are gone; the
-  developer portal no longer needs either privileged intent enabled.
+- `guilds`, and for `$ciphey` (`uhb/typed.py`) `guild_messages`, `dm_messages` and
+  the privileged `message_content`. The bot also runs without the last one.
+- The old `Intents.default()` + `members` are gone.
 
 ## Startup and cog loading
 
@@ -37,7 +36,7 @@ async-safe patterns throughout.
 
 - All six commands (`/ciphey`, `/crack`, `/identify`, `/binaries`, `/tldr`,
   `/revshells`) are `app_commands.command`s with descriptions, `Range`
-  arguments, cooldowns and `defer`/`followup` replies. No prefix commands remain.
+  arguments, cooldowns and `defer`/`followup` replies.
 - `CommandTree` subclass (`tree_cls=CommandTree`) implements `on_error` for
   every failed command: `UserError` text is shown as-is, cooldowns and check
   failures get friendly messages, and unexpected errors are logged with an

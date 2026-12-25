@@ -28,7 +28,7 @@ async def help_embed(bot):
 
 async def test_help_lists_the_commands_by_category(bot):
     embed = await help_embed(bot)
-    crypto, research = embed.description.split("\n\n")
+    crypto, research, typed = embed.description.split("\n\n")
     assert crypto.splitlines() == [
         "**Crypto**",
         "`/ciphey text`: Decode or decrypt text without knowing how",
@@ -41,7 +41,14 @@ async def test_help_lists_the_commands_by_category(bot):
         "`What is this?`: right-click or long-press a message and open Apps",
     ]
     assert research.startswith("**Research**\n`/binaries name`")
+    assert "`$ciphey text` or `$ares text`" in typed
+    assert "It stores none." in typed
     assert embed.footer.text == theme.FOOTER
+
+
+async def test_help_leaves_out_what_is_switched_off(bot):
+    bot._connection._intents.message_content = False
+    assert "$ciphey" not in (await help_embed(bot)).description
 
 
 async def test_help_finds_new_commands_and_menus(bot):

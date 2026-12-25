@@ -2,7 +2,7 @@
 # uv pip compile --universal --python-version 3.11 --generate-hashes requirements.in -o requirements.txt
 # uv pip compile --universal --python-version 3.11 --generate-hashes requirements-dev.in -o requirements-dev.txt
 aiohttp==3.14.5
-ciphey==6.0.0
+ciphey==6.1.0
 discord.py==2.7.1
 
 # These versions are not on PyPI, so the wheels come from their GitHub releases.

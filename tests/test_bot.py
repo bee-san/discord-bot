@@ -111,10 +111,13 @@ async def test_the_menus_go_with_their_cog(bot):
     assert not bot.tree.get_commands(type=discord.AppCommandType.message)
 
 
-async def test_no_privileged_intents(bot):
-    assert not bot.intents.message_content
-    assert not bot.intents.members
-    assert not bot.intents.presences
+async def test_the_intents_are_only_those_of_typed_commands(bot):
+    assert {name for name, on in bot.intents if on} == {
+        "guilds",
+        "guild_messages",
+        "dm_messages",
+        "message_content",
+    }
 
 
 async def test_commands_can_be_synced_to_one_server(bot):

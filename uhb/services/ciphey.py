@@ -26,8 +26,9 @@ from uhb.services.identify import (
 
 SEARCH_SECONDS = 10
 IDENTIFY_SECONDS = 10
-# Ciphey stops by itself after the search timeout. This is for when it doesn't.
-KILL_GRACE_SECONDS = 5
+# Ciphey stops by itself after the search timeout, and the worker may then look at
+# the first word for up to 3 seconds. This is for when they don't stop.
+KILL_GRACE_SECONDS = 8
 # How long to wait for the searches of other people.
 QUEUE_SECONDS = 30
 MAX_PARALLEL = 2

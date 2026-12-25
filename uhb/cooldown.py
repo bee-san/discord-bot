@@ -1,8 +1,13 @@
 """A limit on how often one person can use something."""
 
+from typing import TYPE_CHECKING
+
 import discord
 from discord import app_commands
 from discord.ext import commands
+
+if TYPE_CHECKING:
+    from uhb.typed import TypedRequest
 
 
 class Cooldown:
@@ -13,7 +18,7 @@ class Cooldown:
             uses, seconds, lambda interaction: interaction.user.id
         )
 
-    def use(self, interaction: discord.Interaction) -> None:
+    def use(self, interaction: "discord.Interaction | TypedRequest") -> None:
         """Count one use, or raise CommandOnCooldown if there were too many."""
         if retry_after := self._people.update_rate_limit(interaction):
             bucket = self._people.get_bucket(interaction)

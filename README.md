@@ -22,6 +22,19 @@ The UHB provides infosec tools, all in one place available to everyone.
 
 Paste something into `/ciphey`, `/crack` or `/identify`, and it works out what that is. If another command is the next step, the answer has a button for it: **Crack** for a hash, and **Decode** for encoded text. Only the person who asked can press it, for 10 minutes. `/ciphey` also finds and decodes the encoded parts of a longer text, and `/crack` finds the hash in a line such as `admin:5f4dcc3b5aa765d61d8327deb882cf99`.
 
+## Without a slash
+
+Type a command as a message, and the bot replies to it. Everybody in the channel sees the answer:
+
+| Message | The same as |
+| --- | --- |
+| `$ciphey <text>` or `$ares <text>` | `/ciphey` |
+| `$what <text>` | `/identify` |
+
+To read a message that is already there, reply to it with only `$ciphey` or `$what`.
+
+For this, Discord sends the bot every message in the channels it can see, and every direct message to it. The bot only reads the ones that start with `$ciphey`, `$ares` or `$what`, and the message that such a one replies to. It drops all others at once. It stores no messages and writes none to its log. The answers and limits are those of the slash commands.
+
 ## Decode a message
 
 Right-click a message, or long-press it on a phone, and open **Apps**. There is nothing to copy:
@@ -31,7 +44,7 @@ Right-click a message, or long-press it on a phone, and open **Apps**. There is 
 
 Only you see the answer. **Share** posts it in the channel with a link to the message. You need the permission to send messages there, and in a server that hasn't installed the bot also the permission Use External Apps.
 
-The menus read the text of a message, its embeds and what it forwards. They don't open attached files. Discord sends the message along when you use a menu, so the bot can't read any other messages.
+The menus read the text of a message, its embeds and what it forwards. They don't open attached files.
 
 ## What it looks like
 
@@ -59,7 +72,9 @@ These pictures are drawn from the bot's real answers and are not screenshots of 
 
 ## Run it
 
-You need Python 3.11 or newer on Linux (x86-64 or ARM64) or an Apple silicon Mac, and a bot token from the [Discord developer portal](https://discord.com/developers/applications). The bot needs no privileged intents.
+You need Python 3.11 or newer on Linux (x86-64 or ARM64) or an Apple silicon Mac, and a bot token from the [Discord developer portal](https://discord.com/developers/applications).
+
+The commands without a slash need the **Message Content Intent**: turn it on in the portal under **Bot**. Without it, the bot says so in its log, and everything else works. In a server, the bot needs the permissions View Channels, Send Messages (and Send Messages in Threads) and Embed Links. Read Message History lets it answer as a reply, and Attach Files lets it send answers that are too long for a message.
 
 ```sh
 python3 -m venv .venv
@@ -100,8 +115,8 @@ Every setting is read once at start by `uhb/config.py`. The order is: the enviro
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `DISCORD_TOKEN` | none | The bot token. Required. Copy it from the Discord developer portal without a `Bot ` prefix. |
-| `UHB_HIDDEN_REPLIES` | `false` | `true`: only the person who used a command sees the answer. The answers of the message menus are always hidden |
-| `UHB_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` |
+| `UHB_HIDDEN_REPLIES` | `false` | `true`: only the person who used a command sees the answer. The answers of the message menus are always hidden, and those to `$ciphey` and `$what` never |
+| `UHB_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. discord.py stays at `INFO`, because its `DEBUG` lines contain people's messages |
 | `UHB_LOG_FILE` | none | Also write the log to this file, rotated when it reaches `UHB_LOG_MAX_BYTES` |
 | `UHB_LOG_MAX_BYTES` | `5242880` | Size at which the log file is rotated, in bytes |
 | `UHB_LOG_BACKUP_COUNT` | `5` | Rotated log files to keep; `0` keeps none |
@@ -110,7 +125,7 @@ Every setting is read once at start by `uhb/config.py`. The order is: the enviro
 | `UHB_HTTP_MAX_BYTES` | `5242880` | Largest answer to accept from those sites, in bytes |
 | `UHB_CIPHEY_TIMEOUT` | `10` | Whole seconds `/ciphey` may search before it gives up |
 | `UHB_CIPHEY_MAX_PARALLEL` | `2` | How many texts Ciphey may work on at once, for `/ciphey`, `/crack`, `/identify` and the message menus. Each can use two cores and up to 1 GB of memory |
-| `UHB_COOLDOWN_SECONDS` | `30` | The time in which a user can use `/ciphey` 3 times, and `/crack` and `/identify` 5 times each, in seconds. The buttons and the message menus count too |
+| `UHB_COOLDOWN_SECONDS` | `30` | The time in which a user can use `/ciphey` 3 times, and `/crack` and `/identify` 5 times each, in seconds. The buttons, the message menus, `$ciphey` and `$what` count too |
 | `SHODAN_API_KEY` | none | Not used yet |
 | `UHB_ENV_FILE` | `.env` | Path of the `.env` file to read instead of the one next to `config.toml` |
 
@@ -136,7 +151,7 @@ The bot checks the settings before it connects. A missing token, a token that do
 
 `uhb/services/` has what the commands do, without any Discord code. `cogs/` connects it to slash commands. `/help` reads the registered commands, so a new one appears by itself, under the name of its cog. Raise `UserError` for anything the user should read. The error handler shows it, and logs everything else as a bug.
 
-What people type is read by `uhb/services/worker.py`, in a process of its own that can be killed and has a limit on its memory. `uhb/services/next_step.py` decides which buttons an answer gets, `uhb/buttons.py` has the buttons, and `uhb/answers.py` has the texts. The menus of a message are in `cogs/cryptography.py` next to the commands: `uhb/messages.py` reads the message, and `uhb/services/message_text.py` picks the part worth decoding.
+What people type is read by `uhb/services/worker.py`, in a process of its own that can be killed and has a limit on its memory. `uhb/services/next_step.py` decides which buttons an answer gets, `uhb/buttons.py` has the buttons, and `uhb/answers.py` has the texts. The menus of a message are in `cogs/cryptography.py` next to the commands: `uhb/messages.py` reads the message, and `uhb/services/message_text.py` picks the part worth decoding. `uhb/typed.py` has the commands without a slash. A `TypedRequest` stands in for the interaction there, so they share the code of the slash commands.
 
 Every command works in servers and in direct messages, for servers and for people who installed the bot. A command that needs a server has to say so with both `@app_commands.allowed_installs(guilds=True, users=False)` and `@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)`. `@app_commands.guild_only()` alone isn't enough.
 
@@ -148,7 +163,7 @@ Every command works in servers and in direct messages, for servers and for peopl
 
 Logging goes through the standard `logging` module (`uhb/logging_config.py` sets up the root logger once at start). Every line has the time, level, module name and message. By default it goes to stderr; set `UHB_LOG_FILE` to also write a rotating file.
 
-Every failed slash command is answered with an embed by `CommandTree.on_error` in `uhb/bot.py`: user errors show their text, cooldowns and missing permissions get a plain message, bad arguments and unknown commands get a hint to try again, and anything unexpected is logged with a full traceback and an 8-character reference that is shown to the user. The error takes the place of the status message, but never of an answer that is already there. What a person typed is not logged, though the traceback of a bug can repeat part of it. Exceptions in event listeners are logged by `on_error`.
+Every failed slash command is answered with an embed by `CommandTree.on_error` in `uhb/bot.py`: user errors show their text, cooldowns and missing permissions get a plain message, bad arguments and unknown commands get a hint to try again, and anything unexpected is logged with a full traceback and an 8-character reference that is shown to the user. The error takes the place of the status message, but never of an answer that is already there. What a person typed is not logged, though the traceback of a bug in a slash command can repeat part of it. For a command without a slash, the traceback comes without the text of the error. Exceptions in event listeners are logged by `on_error`.
 
 Background loops should use `@logged_loop(...)` from `uhb/tasks.py` instead of `@tasks.loop(...)`: an exception in the body is logged with its traceback and the loop keeps running, where `discord.ext.tasks` would stop it.
 

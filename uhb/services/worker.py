@@ -20,10 +20,17 @@ MAX_MEMORY = 1024**3
 MIN_RARITY = 0.5
 # From here on, Ciphey has decoded the text into something readable.
 SURE = 0.85
+# A first word from this length on may be encoded, with a remark behind it.
+LONG_WORD = 20
+FIRST_WORD_SECONDS = 3
 
 
 def decode(text: str, timeout: int, crib: str | None = None) -> dict:
     answer = ciphey.decode(text, timeout_secs=timeout, regex=crib)
+    if answer["status"] != "decoded" and not crib:
+        answer = decode_first_word(text, timeout) or answer
+    if answer.get("parts"):
+        return answer
     if answer["status"] != "decoded":
         answer["guesses"] = ciphey.identify(text)["guesses"]
     elif not answer["path"]:
@@ -33,6 +40,18 @@ def decode(text: str, timeout: int, crib: str | None = None) -> dict:
             {"text": span["text"], "answer": span["decoded"]} for span in spans
         ]
     return answer
+
+
+def decode_first_word(text: str, timeout: int) -> dict | None:
+    """Decode the first word of "zoybkgpeotgfyzeydtgtce is meant to work"."""
+    word, rest = (*text.split(maxsplit=1), "", "")[:2]
+    if len(word) < LONG_WORD or not ciphey.detect_plaintext(rest)["is_plaintext"]:
+        return None
+    found = ciphey.decode(word, timeout_secs=min(timeout, FIRST_WORD_SECONDS))
+    if found["status"] != "decoded" or not found["path"]:
+        return None
+    part = {"text": word, "answer": found}
+    return {**found, "plaintext": text, "path": [], "parts": [part]}
 
 
 def identify(text: str, hashes_inside: Sequence[str] = ()) -> dict:

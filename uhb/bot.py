@@ -6,6 +6,7 @@ import logging
 import os
 import signal
 import sys
+import traceback
 import uuid
 
 import discord
@@ -17,6 +18,7 @@ from uhb.config import Config, load_config
 from uhb.errors import ConfigError, UserError
 from uhb.http import HttpClient
 from uhb.logging_config import setup_logging
+from uhb.typed import TypedRequest
 
 logger = logging.getLogger(__name__)
 
@@ -28,10 +30,12 @@ ISSUES_URL = "https://github.com/bee-san/Ultimate-hacking-bot/issues"
 EXIT_CONFIG = 78
 
 
-def _interaction_context(interaction: discord.Interaction) -> str:
+def _interaction_context(interaction: discord.Interaction | TypedRequest) -> str:
     """Which command failed, for whom and where. Option values are left out."""
     command = interaction.command
-    if isinstance(command, app_commands.ContextMenu):
+    if isinstance(interaction, TypedRequest):
+        what = interaction.name
+    elif isinstance(command, app_commands.ContextMenu):
         what = f'the menu "{command.name}"'
     else:
         what = f"/{command.qualified_name}" if command else "a button"
@@ -46,10 +50,19 @@ def _permissions(permissions: list[str]) -> str:
     return ", ".join(names) if names else "required"
 
 
-def _unexpected(error: Exception, where: str) -> str:
-    """Log an unexpected error with a reference and return the user's message."""
+def _unexpected(error: Exception, where: str, *, typed: bool = False) -> str:
+    """Log an unexpected error with a reference and return the user's message.
+
+    The text of an exception can repeat what a person wrote. The bot promises not
+    to log messages, so for a typed command that text stays out.
+    """
     reference = uuid.uuid4().hex[:8]
-    logger.error("%s failed (reference %s)", where, reference, exc_info=error)
+    if typed:
+        trace = "".join(traceback.format_tb(error.__traceback__))
+        kind = type(error).__name__
+        logger.error("%s failed (reference %s): %s\n%s", where, reference, kind, trace)
+    else:
+        logger.error("%s failed (reference %s)", where, reference, exc_info=error)
     return (
         "Something went wrong in the bot. Try again. If it keeps happening, "
         f"[report it]({ISSUES_URL}) with the reference `{reference}`."
@@ -68,7 +81,9 @@ class CommandTree(app_commands.CommandTree):
         await answer_error(interaction, error)
 
 
-async def answer_error(interaction: discord.Interaction, error: Exception) -> None:
+async def answer_error(
+    interaction: discord.Interaction | TypedRequest, error: Exception
+) -> None:
     """Tell the person what went wrong with their command or button."""
     message = describe_error(interaction, error)
     where = _interaction_context(interaction)
@@ -79,7 +94,9 @@ async def answer_error(interaction: discord.Interaction, error: Exception) -> No
         logger.debug("%s: could not send the error message", where, exc_info=True)
 
 
-def describe_error(interaction: discord.Interaction, error: Exception) -> str:
+def describe_error(
+    interaction: discord.Interaction | TypedRequest, error: Exception
+) -> str:
     """Turn an error into a message for the user, and log it with context.
 
     What the person typed is never logged, because people paste secrets. The text
@@ -126,20 +143,27 @@ def describe_error(interaction: discord.Interaction, error: Exception) -> str:
         logger.info("%s: command signature changed", where)
         return "This command has changed. Restart Discord and try again."
 
-    return _unexpected(cause, where)
+    return _unexpected(cause, where, typed=isinstance(interaction, TypedRequest))
 
 
 class UltimateHackingBot(commands.Bot):
     http_client: HttpClient
 
-    def __init__(self, config: Config) -> None:
-        # Slash commands need no privileged intents. "guilds" only fills the
-        # server cache.
+    def __init__(self, config: Config, *, messages: bool = True) -> None:
+        # "guilds" only fills the server cache. The other three are for the commands
+        # that people type (uhb/typed.py). message_content is a privileged intent.
         super().__init__(
             command_prefix=commands.when_mentioned,
             help_command=None,
             description=config.description,
-            intents=discord.Intents(guilds=True),
+            intents=discord.Intents(
+                guilds=True,
+                guild_messages=messages,
+                dm_messages=messages,
+                message_content=messages,
+            ),
+            # Don't keep the messages of other people in memory.
+            max_messages=None,
             allowed_mentions=discord.AllowedMentions.none(),
             tree_cls=CommandTree,
             # Every command works wherever a person or a server has installed the
@@ -202,6 +226,13 @@ class UltimateHackingBot(commands.Bot):
             len(self.guilds),
         )
 
+    async def on_message(self, message: discord.Message, /) -> None:
+        """Leave messages to the cogs that listen for them.
+
+        discord.py would look for a command of its own in each one that mentions
+        the bot, and write the word it doesn't know to the log.
+        """
+
     async def on_error(self, event_method: str, /, *args, **kwargs) -> None:
         """Log an exception in an event listener instead of only stderr."""
         logger.exception("Error in the %s event handler", event_method)
@@ -210,6 +241,21 @@ class UltimateHackingBot(commands.Bot):
         await super().close()
         if hasattr(self, "http_client"):
             await self.http_client.close()
+
+
+async def connect(config: Config) -> None:
+    """Run the bot. Without the Message Content intent, only typed commands are off."""
+    try:
+        async with UltimateHackingBot(config) as bot:
+            await bot.start(config.token)
+    except discord.PrivilegedIntentsRequired:
+        logger.warning(
+            "Discord refused the Message Content intent, so $ciphey, $ares and $what "
+            "are off. Everything else works. To have them, turn on Bot > Message "
+            "Content Intent in the Discord developer portal and restart the bot"
+        )
+        async with UltimateHackingBot(config, messages=False) as bot:
+            await bot.start(config.token)
 
 
 async def run(config: Config) -> None:
@@ -233,8 +279,7 @@ async def run(config: Config) -> None:
             loop.add_signal_handler(signum, stop)
 
     try:
-        async with UltimateHackingBot(config) as bot:
-            await bot.start(config.token)
+        await connect(config)
     except asyncio.CancelledError:
         if not stopping:
             raise

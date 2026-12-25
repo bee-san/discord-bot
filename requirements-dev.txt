@@ -236,13 +236,13 @@ audioop-lts==0.3.1 ; python_full_version >= '3.13' \
     # via
     #   -r requirements.txt
     #   discord-py
-ciphey==6.0.0 \
-    --hash=sha256:18c9d3719fe6d570c6c89742a22a1403a74506358fbce54fafbb8f91552575b5 \
-    --hash=sha256:273c778891e0fae9673a7dea2000501580376daad57e199ed251d243548bece4 \
-    --hash=sha256:4b48ec5b1e5b85edc04425330ae1454f98cae11c20b44d984b3126afdc76cc60 \
-    --hash=sha256:6969f2bef8f2376b56d256928f002277b1c0f5853b5e6eaf023743bc3250559c \
-    --hash=sha256:98f41d057a089fd54552d5780a941352e57107f98ce0c7f7b71ed674ef892505 \
-    --hash=sha256:ba648a1e4c0eaff4273cb85acbf533e6c57bd1c343d374bf88d002e673a6af4b
+ciphey==6.1.0 \
+    --hash=sha256:107679de17e33a90b44070949ed88544d496304cc66103daddf64728d251aa2d \
+    --hash=sha256:39352b565438f0a1c9f6a168d669297768c07a5c1f1a17bb56fb409b4f99a7fe \
+    --hash=sha256:4eb0abb6c1a134b816aabe5cf170fd85eb0a003f412da6ce0e3d53082907a91c \
+    --hash=sha256:8fcc445dc2b608b1ce6dcdf138e887379064673c6c5c2df76c60d8ed2032286c \
+    --hash=sha256:a0977732590cce8f3fc2c242d0e0a049605ffd4f3940e834ff7b1aa02763c23a \
+    --hash=sha256:e02be36938e97079ad2b993a0937e21f4882ed854583f3ead131b308f402bd55
     # via -r requirements.txt
 colorama==0.4.6 ; sys_platform == 'win32' \
     --hash=sha256:08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44 \

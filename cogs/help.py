@@ -6,6 +6,7 @@ from discord.ext import commands
 
 from uhb import theme
 from uhb.bot import UltimateHackingBot
+from uhb.typed import HELP
 
 MENUS = {
     discord.AppCommandType.message: "a message",
@@ -38,10 +39,13 @@ def command_list(bot: UltimateHackingBot) -> str:
         if entry.module != __name__:
             title = titles.get(entry.module or "", "Other")
             categories.setdefault(title, []).append(_describe(entry))
-    return "\n\n".join(
+    sections = [
         "\n".join([f"**{title}**", *sorted(categories[title])])
         for title in sorted(categories)
-    )
+    ]
+    if bot.intents.message_content:
+        sections.append(HELP)
+    return "\n\n".join(sections)
 
 
 class Help(commands.Cog):

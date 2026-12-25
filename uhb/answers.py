@@ -60,6 +60,15 @@ def choose(action: Action, count: int, shown: int) -> discord.Embed:
     return theme.hint(title, text)
 
 
+def typed_usage(command: str) -> discord.Embed:
+    """How to use a typed command, for one without a text."""
+    return theme.hint(
+        "Nothing to read yet",
+        f"Write the text behind it, for example `${command} aGVsbG8gdGhlcmU=`, or reply "
+        f"to a message with `${command}`.",
+    )
+
+
 def add_text(reply: dict[str, Any], text: str) -> None:
     """Show which text an answer is about, because the person didn't type it."""
     reply["embed"].insert_field_at(

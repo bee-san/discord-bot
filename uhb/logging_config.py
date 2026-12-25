@@ -70,8 +70,6 @@ def setup_logging(
         root.addHandler(file_handler)
 
     root.setLevel(level)
-    # discord.py's own logger inherits the root level, but its DEBUG output is
-    # very loud (every gateway frame). Keep it at INFO unless DEBUG was asked
-    # for explicitly.
-    if level != "DEBUG":
-        logging.getLogger("discord").setLevel(logging.INFO)
+    # At DEBUG, discord.py logs all that Discord sends, with the messages of people
+    # in it. Those must never be in a log.
+    logging.getLogger("discord").setLevel(logging.INFO)

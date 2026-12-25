@@ -3,9 +3,11 @@
 decode(), crack_hash() and name() do the work of /ciphey, /crack and /identify.
 The buttons and the menus of a message call them too. The answer to a message is
 hidden, and `link` is the link to that message: whoever asked can share the answer
-with it.
+with it. What people type without a slash ($ciphey) is a TypedRequest, which stands
+in for the interaction.
 """
 
+import contextlib
 import time
 from collections.abc import Sequence
 from typing import Any, Literal
@@ -15,7 +17,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from uhb import answers, theme
-from uhb.bot import UltimateHackingBot
+from uhb.bot import UltimateHackingBot, answer_error, describe_error
 from uhb.buttons import (
     MAX_CHOICES,
     Buttons,
@@ -26,6 +28,7 @@ from uhb.buttons import (
     can_share,
 )
 from uhb.cooldown import Cooldown
+from uhb.errors import UserError
 from uhb.messages import link_to, read_message
 from uhb.replies import finish, result, start
 from uhb.services import encoding
@@ -39,6 +42,7 @@ from uhb.services.next_step import (
     next_steps,
     step_after_decoding,
 )
+from uhb.typed import DECODE, IDENTIFY, TypedRequest, parse
 
 Text = app_commands.Range[str, 1, 4000]
 Crib = app_commands.Range[str, 3, 100]
@@ -58,6 +62,9 @@ class Cryptography(commands.Cog, name="Crypto"):
         self.decoding = Cooldown(3, seconds)
         self.cracking = Cooldown(5, seconds)
         self.identifying = Cooldown(5, seconds)
+        # Everybody sees the answer to a typed command, so nobody gets "Slow down"
+        # more than once.
+        self.slowing_down = Cooldown(1, seconds)
         # discord.py has no decorator for the menus of a cog.
         self.menus = (
             app_commands.ContextMenu(
@@ -98,6 +105,65 @@ class Cryptography(commands.Cog, name="Crypto"):
             parts=encoded_parts(text),
             link=link_to(message, interaction),
         )
+
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message) -> None:
+        """Answer $ciphey and $what. This runs for every message there is."""
+        typed = parse(message.content)
+        if typed is None or message.author.bot or message.webhook_id:
+            return
+        if message.type in (discord.MessageType.default, discord.MessageType.reply):
+            await self.answer_typed(message, *typed)
+
+    async def answer_typed(
+        self, message: discord.Message, command: str, text: str
+    ) -> None:
+        """Do what /ciphey or /identify does, for a text or the message replied to."""
+        request = TypedRequest(message, f"${command}")
+        cooldown = self.identifying if command == IDENTIFY else self.decoding
+        try:
+            cooldown.use(request)
+        except app_commands.CommandOnCooldown as error:
+            with contextlib.suppress(app_commands.CommandOnCooldown):
+                self.slowing_down.use(request)
+                await answer_error(request, error)
+            return
+        if missing := request.missing_permissions():
+            error = app_commands.BotMissingPermissions(missing)
+            # Without an embed, because that can be what is missing.
+            with contextlib.suppress(discord.HTTPException):
+                await message.channel.send(describe_error(request, error))
+            return
+        try:
+            if text:
+                method = self.name if command == IDENTIFY else self.decode
+                await method(request, text)
+            elif message.type is discord.MessageType.reply:
+                await self._answer_reply(request, message.reference, command)
+            else:
+                await request.response.send_message(embed=answers.typed_usage(command))
+        except Exception as error:
+            await answer_error(request, error)
+
+    async def _answer_reply(
+        self,
+        request: TypedRequest,
+        reference: discord.MessageReference | None,
+        command: str,
+    ) -> None:
+        """Read the message that a typed command replies to."""
+        original = reference.resolved if reference else None
+        if not isinstance(original, discord.Message):
+            raise UserError(
+                "The message you replied to can't be read. Copy its text and write "
+                f"`${command} text`."
+            )
+        text = read_message(original)
+        parts = encoded_parts(text)
+        if command == DECODE:
+            await self._take(request, Step(Action.DECODE, tuple(parts)), None)
+        else:
+            await self.name(request, plain_text(text), parts=parts)
 
     @app_commands.command(description="Decode or decrypt text without knowing how")
     @app_commands.describe(
