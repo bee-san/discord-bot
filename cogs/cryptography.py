@@ -1,105 +1,70 @@
-import requests
-import json
-import os
+"""Commands for encoded, encrypted and hashed text."""
 
-import logging
+from collections.abc import Callable
 
 import discord
-
-from discord.ext import commands
-from discord.ui import Button, View, Select, Modal
 from discord import app_commands
+from discord.ext import commands
 
-from search_that_hash import api as sth_api
-from name_that_hash.runner import api_return_hashes_as_json as nth_api
+from uhb.bot import UltimateHackingBot
+from uhb.replies import code_block, result
+from uhb.services import cracking, identify
+from uhb.services.ciphey import Ciphey
 
-logger = logging.getLogger('discord')
-logger.setLevel(logging.INFO)
+Text = app_commands.Range[str, 1, 4000]
 
 
-class Handler:
-    def __init__(self, config):
-        self.config = config
+def _cooldown(uses: int) -> Callable[[discord.Interaction], app_commands.Cooldown]:
+    """A per-user cooldown whose length comes from the settings."""
 
-        try:
-            pass
-        except Exception as error:
-            logger.exception(error)
+    def cooldown(interaction: discord.Interaction) -> app_commands.Cooldown:
+        return app_commands.Cooldown(uses, interaction.client.config.cooldown_seconds)
 
-    def ciphey(self, ctext):
-        responses = {
-            '{"message": "Internal server error"}': "Took too long to decrypt",
-            '"Failed to crack"': "Could not decrypt the text",
-        }
-        response = requests.get(self.config["apis"]["ciphey"] + ctext).text.strip('"')
-
-        if response in responses:
-            return False, responses[response]
-
-        return True, response
-
-    @staticmethod
-    def search_that_hash(ctext):
-        response = sth_api.return_as_fast_json([ctext])[0][
-            ctext
-        ]  # Returns a list, so we want the first result
-
-        if response == "Could not crack hash":
-            return False, response
-
-        if type(response) == list:
-            return (
-                False,
-                "I could not find any cracking services matching this hash type",
-            )
-
-        return True, response["plaintext"], response["types"], response["verified"]
-
-    @staticmethod
-    def identify(ctext):
-        matches = ""
-
-        hashes = json.loads(nth_api([ctext]))
-        htype: str
-        for htype in hashes[ctext]:
-            matches += htype + "\n"
-
-        identifiers = json.loads(os.popen("lemmeknow.exe --json " + ctext).read())
-        wtype: dict
-        for wtype in identifiers:
-            matches += wtype["data"]["Name"] + "\n"
-
-        if matches:
-            return True, matches
-        return False, "Could not identify this text"
+    return cooldown
 
 
 class Cryptography(commands.Cog):
-    def __init__(self, bot: commands.Bot) -> None:
+    def __init__(self, bot: UltimateHackingBot) -> None:
         self.bot = bot
-        self.handler = Handler(self.bot.config)
-
-    @app_commands.command(name="ciphey")
-    async def ciphey(self, interaction: discord.Interaction, ctext: str) -> None:
-        await interaction.response.send_message(
-            self.handler.ciphey(ctext),
-            ephemeral=self.bot.config["bot"]["hidden_replies"],
+        self.hidden = bot.config.hidden_replies
+        self.ciphey_runner = Ciphey(
+            timeout=bot.config.ciphey_timeout_seconds,
+            max_parallel=bot.config.ciphey_max_parallel,
         )
 
-    @app_commands.command(name="crack")
-    async def crack(self, interaction: discord.Interaction, ctext: str) -> None:
-        await interaction.response.send_message(
-            self.handler.search_that_hash(ctext),
-            ephemeral=self.bot.config["bot"]["hidden_replies"],
-        )
+    @app_commands.command(description="Decode or decrypt text without knowing how")
+    @app_commands.describe(text="The encoded or encrypted text")
+    @app_commands.checks.dynamic_cooldown(_cooldown(3))
+    async def ciphey(self, interaction: discord.Interaction, text: Text) -> None:
+        await interaction.response.defer(ephemeral=self.hidden)
+        answer = await self.ciphey_runner.decode(text)
+        reply = result("Decoded", answer.plaintext, code=True)
+        reply["embed"].add_field(name="Path", value=" → ".join(answer.path)[:1024])
+        await interaction.followup.send(**reply)
 
-    @app_commands.command(name="identify")
-    async def identify(self, interaction: discord.Interaction, ctext: str) -> None:
-        await interaction.response.send_message(
-            self.handler.identify(ctext),
-            ephemeral=self.bot.config["bot"]["hidden_replies"],
-        )
+    @app_commands.command(description="Look up the password behind a hash")
+    @app_commands.describe(hash="An MD5, NTLM, SHA-1 or SHA-256 hash")
+    @app_commands.checks.dynamic_cooldown(_cooldown(5))
+    async def crack(
+        self, interaction: discord.Interaction, hash: app_commands.Range[str, 1, 200]
+    ) -> None:
+        await interaction.response.defer(ephemeral=self.hidden)
+        answer = await cracking.crack(self.bot.http_client, hash)
+        reply = result(f"Cracked {answer.hash_type}", answer.plaintext, code=True)
+        await interaction.followup.send(**reply)
+
+    @app_commands.command(description="Find out what a hash or other text could be")
+    @app_commands.describe(text="A hash, key, address, token, ID...")
+    async def identify(self, interaction: discord.Interaction, text: Text) -> None:
+        await interaction.response.defer(ephemeral=self.hidden)
+        answer = await identify.identify(text)
+        sections = []
+        if answer.hashes:
+            sections.append("**Hash types**\n" + code_block("\n".join(answer.hashes)))
+        if answer.others:
+            sections.append("**Formats**\n" + code_block("\n".join(answer.others)))
+        await interaction.followup.send(**result("Identified", "\n".join(sections)))
 
 
-async def setup(bot: commands.Bot) -> None:
+async def setup(bot: UltimateHackingBot) -> None:
     await bot.add_cog(Cryptography(bot))

@@ -1,98 +1,52 @@
-# https://raw.githubusercontent.com/GTFOBins/GTFOBins.github.io/master/_gtfobins/alpine.md
-
-import requests
-import json
-import os
-
-import logging
+"""Commands that look something up."""
 
 import discord
-
-from discord.ext import commands
-from discord.ui import Button, View, Select, Modal
 from discord import app_commands
+from discord.ext import commands
 
-from tldr import get_page
-from data.revshells import shells
-from difflib import get_close_matches as search
+from uhb.bot import UltimateHackingBot
+from uhb.replies import result
+from uhb.services import revshells, tldr
+from uhb.services.binaries import Binaries
 
-logger = logging.getLogger('discord')
-logger.setLevel(logging.INFO)
-
-
-class Handler:
-    def __init__(self, config):
-        self.config = config
-        self.shell_names = [shell["name"] for shell in shells]
-
-        try:
-            pass
-        except Exception as error:
-            logger.exception(error)
-
-    @staticmethod
-    def binaries(ctext):
-        ctext = ctext.lower()
-
-        unix = requests.get(
-            f"https://raw.githubusercontent.com/GTFOBins/GTFOBins.github.io/master/_gtfobins/{ctext}.md")
-        if unix:
-            return True, unix.text
-
-        windows = requests.get(
-            f"https://raw.githubusercontent.com/LOLBAS-Project/LOLBAS/master/yml/OSBinaries/{ctext}.yml")
-        if windows:
-            return True, windows.text
-
-        return False, "Not a valid binary name"
-
-    @staticmethod
-    def tldr(ctext):
-        result = get_page(ctext, "https://raw.githubusercontent.com/tldr-pages/tldr/master/pages", None, None)
-
-        if result:
-            return True, result
-        return False, "Could not find any documentation for this command"
-
-    def revshells(self, ctext):
-        results = search(ctext, self.shell_names)
-        matches = ""
-
-        if results:
-            for shell_name in results:
-                for shell_dict in shells:
-                    if shell_dict["name"] == shell_name:
-                        matches += f"{shell_name}: {shell_dict['command']}"
-            return True, matches
-        return False, "Could not find any documentation for this command"
+Name = app_commands.Range[str, 1, 100]
 
 
 class Research(commands.Cog):
-    def __init__(self, bot: commands.Bot) -> None:
+    def __init__(self, bot: UltimateHackingBot) -> None:
         self.bot = bot
-        self.handler = Handler(self.bot.config)
+        self.hidden = bot.config.hidden_replies
+        self.binaries_lists = Binaries(bot.http_client)
 
-    @app_commands.command(name="binaries")
-    async def binaries(self, interaction: discord.Interaction, ctext: str) -> None:
-        await interaction.response.send_message(
-            self.handler.binaries(ctext),
-            ephemeral=self.bot.config["bot"]["hidden_replies"],
-        )
+    @app_commands.command(description="Ways to abuse a binary (GTFOBins and LOLBAS)")
+    @app_commands.describe(name="For example vim or certutil")
+    async def binaries(self, interaction: discord.Interaction, name: Name) -> None:
+        await interaction.response.defer(ephemeral=self.hidden)
+        for binary in await self.binaries_lists.find(name):
+            reply = result(
+                f"{binary.name} ({binary.source})",
+                binary.text,
+                code=True,
+                url=binary.url,
+                filename=f"{binary.name}.txt",
+            )
+            await interaction.followup.send(**reply, ephemeral=self.hidden)
 
-    @app_commands.command(name="tldr")
-    async def tldr(self, interaction: discord.Interaction, ctext: str) -> None:
-        await interaction.response.send_message(
-            self.handler.tldr(ctext),
-            ephemeral=self.bot.config["bot"]["hidden_replies"],
-        )
+    @app_commands.command(description="Short examples for a command line tool")
+    @app_commands.describe(command="For example tar or git commit")
+    async def tldr(self, interaction: discord.Interaction, command: Name) -> None:
+        await interaction.response.defer(ephemeral=self.hidden)
+        page = await tldr.find_page(self.bot.http_client, command)
+        await interaction.followup.send(**result(page.title, page.text, url=page.url))
 
-    @app_commands.command(name="revshells")
-    async def revshells(self, interaction: discord.Interaction, ctext: str) -> None:
-        await interaction.response.send_message(
-            self.handler.revshells(ctext),
-            ephemeral=self.bot.config["bot"]["hidden_replies"],
-        )
+    @app_commands.command(description="Find a reverse shell")
+    @app_commands.describe(name="For example bash, python or powershell")
+    async def revshells(self, interaction: discord.Interaction, name: Name) -> None:
+        await interaction.response.defer(ephemeral=self.hidden)
+        for shell, command in revshells.find_shells(name):
+            reply = result(shell, command, code=True, filename="shell.txt")
+            await interaction.followup.send(**reply, ephemeral=self.hidden)
 
 
-async def setup(bot: commands.Bot) -> None:
+async def setup(bot: UltimateHackingBot) -> None:
     await bot.add_cog(Research(bot))

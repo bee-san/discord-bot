@@ -1,0 +1,14 @@
+# Direct dependencies. After a change:
+# uv pip compile --universal --python-version 3.11 --generate-hashes requirements.in -o requirements.txt
+# uv pip compile --universal --python-version 3.11 --generate-hashes requirements-dev.in -o requirements-dev.txt
+aiohttp==3.14.5
+ciphey==6.0.0
+discord.py==2.7.1
+
+# These versions are not on PyPI, so the wheels come from their GitHub releases.
+name-that-hash @ https://github.com/bee-san/Name-That-Hash/releases/download/2.0.0/name_that_hash-2.0.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64'
+name-that-hash @ https://github.com/bee-san/Name-That-Hash/releases/download/2.0.0/name_that_hash-2.0.0-cp38-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64'
+name-that-hash @ https://github.com/bee-san/Name-That-Hash/releases/download/2.0.0/name_that_hash-2.0.0-cp38-abi3-macosx_11_0_arm64.whl ; sys_platform == 'darwin' and platform_machine == 'arm64'
+pywhat @ https://github.com/bee-san/pyWhat/releases/download/6.0.0a3/pywhat-6.0.0a3-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64'
+pywhat @ https://github.com/bee-san/pyWhat/releases/download/6.0.0a3/pywhat-6.0.0a3-cp38-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64'
+pywhat @ https://github.com/bee-san/pyWhat/releases/download/6.0.0a3/pywhat-6.0.0a3-cp38-abi3-macosx_11_0_arm64.whl ; sys_platform == 'darwin' and platform_machine == 'arm64'

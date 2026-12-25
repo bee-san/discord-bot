@@ -1,0 +1,238 @@
+"""The bot itself: start, stop, command registration and error handling."""
+
+import asyncio
+import contextlib
+import logging
+import signal
+import uuid
+
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from uhb.config import Config, load_config
+from uhb.errors import ConfigError, UserError
+from uhb.http import HttpClient
+from uhb.logging_config import setup_logging
+from uhb.replies import error_embed
+
+logger = logging.getLogger(__name__)
+
+EXTENSIONS = ("cogs.cryptography", "cogs.research")
+
+# EX_CONFIG of sysexits.h. A restart can't fix a missing or wrong token, so a
+# service manager can be told not to restart on this code.
+EXIT_CONFIG = 78
+
+
+def _interaction_context(interaction: discord.Interaction) -> str:
+    """Which command failed, for whom and where. Option values are left out."""
+    command = interaction.command.qualified_name if interaction.command else "unknown"
+    user = getattr(interaction.user, "id", "?")
+    guild = getattr(interaction.guild, "id", None)
+    where = f"guild {guild}" if guild is not None else "a direct message"
+    return f"/{command} by user {user} in {where}"
+
+
+def _permissions(permissions: list[str]) -> str:
+    names = [permission.replace("_", " ") for permission in permissions]
+    return ", ".join(names) if names else "required"
+
+
+def _unexpected(error: Exception, where: str) -> str:
+    """Log an unexpected error with a reference and return the user's message."""
+    reference = uuid.uuid4().hex[:8]
+    logger.error("%s failed (reference %s)", where, reference, exc_info=error)
+    return f"Something went wrong. Reference: `{reference}`"
+
+
+class CommandTree(app_commands.CommandTree):
+    """Answers every failed command with an embed."""
+
+    async def on_error(
+        self,
+        interaction: discord.Interaction,
+        error: app_commands.AppCommandError,
+        /,
+    ) -> None:
+        message = describe_error(interaction, error)
+        where = _interaction_context(interaction)
+        try:
+            # The interaction may have expired, then nobody can be told.
+            if interaction.response.is_done():
+                await interaction.followup.send(
+                    embed=error_embed(message), ephemeral=True
+                )
+            else:
+                await interaction.response.send_message(
+                    embed=error_embed(message), ephemeral=True
+                )
+        except discord.HTTPException:
+            logger.debug("%s: could not send the error message", where, exc_info=True)
+
+
+def describe_error(
+    interaction: discord.Interaction, error: app_commands.AppCommandError
+) -> str:
+    """Turn an error into a message for the user, and log it with context.
+
+    What the person typed is never logged, because people paste secrets. The text
+    of a UserError can repeat it, so that stays out too.
+    """
+    cause = getattr(error, "original", error)
+    where = _interaction_context(interaction)
+
+    if isinstance(cause, UserError):
+        logger.info("%s: answered with an explanation", where)
+        return str(cause)
+    if isinstance(error, app_commands.CommandOnCooldown):
+        logger.info("%s: on cooldown for %.1f s", where, error.retry_after)
+        return f"Slow down. Try again in {error.retry_after:.0f} s."
+    if isinstance(error, app_commands.MissingPermissions):
+        logger.info("%s: missing permissions %s", where, error.missing_permissions)
+        return (
+            f"You need the {_permissions(error.missing_permissions)} permission "
+            "to use this command."
+        )
+    if isinstance(error, app_commands.BotMissingPermissions):
+        logger.warning(
+            "%s: bot is missing permissions %s", where, error.missing_permissions
+        )
+        return f"I need the {_permissions(error.missing_permissions)} permission to do that."
+    if isinstance(error, app_commands.NoPrivateMessage):
+        logger.info("%s: used in a direct message", where)
+        return "This command only works in a server."
+    if isinstance(error, app_commands.TransformerError):
+        logger.info("%s: bad argument", where)
+        return (
+            "That value isn't valid for this command. Check the options and try again."
+        )
+    if isinstance(error, app_commands.CheckFailure):
+        logger.info("%s: check failed: %s", where, error)
+        return "You can't use this command here."
+    if isinstance(error, app_commands.CommandNotFound):
+        logger.info("%s: unknown command", where)
+        return "Unknown command. Try again in a moment."
+    if isinstance(error, app_commands.CommandSignatureMismatch):
+        logger.info("%s: command signature changed", where)
+        return "This command has changed. Restart Discord and try again."
+
+    return _unexpected(cause, where)
+
+
+class UltimateHackingBot(commands.Bot):
+    http_client: HttpClient
+
+    def __init__(self, config: Config) -> None:
+        # Slash commands need no privileged intents. "guilds" only fills the
+        # server cache.
+        super().__init__(
+            command_prefix=commands.when_mentioned,
+            help_command=None,
+            description=config.description,
+            intents=discord.Intents(guilds=True),
+            allowed_mentions=discord.AllowedMentions.none(),
+            tree_cls=CommandTree,
+        )
+        self.config = config
+
+    async def setup_hook(self) -> None:
+        self.http_client = HttpClient(
+            timeout=self.config.http_timeout_seconds,
+            max_bytes=self.config.http_max_bytes,
+        )
+        for extension in EXTENSIONS:
+            await self.load_extension(extension)
+        await self.sync_commands()
+
+    async def sync_commands(self) -> None:
+        """Tell Discord which commands exist.
+
+        With a guild ID they are registered in that server only, for development.
+        """
+        guild = None
+        if self.config.guild_id is not None:
+            guild = discord.Object(self.config.guild_id)
+            self.tree.copy_global_to(guild=guild)
+        try:
+            synced = await self.tree.sync(guild=guild)
+        except discord.HTTPException:
+            # The commands of the last sync still work.
+            logger.exception("Could not sync the commands")
+        else:
+            where = "everywhere" if guild is None else f"in server {guild.id}"
+            logger.info("Synced %d commands %s", len(synced), where)
+
+    async def on_ready(self) -> None:
+        # Runs again after a reconnect, so it only logs.
+        logger.info(
+            "Running as %s (ID: %s) in %d servers",
+            self.user,
+            self.user.id if self.user else "?",
+            len(self.guilds),
+        )
+
+    async def on_error(self, event_method: str, /, *args, **kwargs) -> None:
+        """Log an exception in an event listener instead of only stderr."""
+        logger.exception("Error in the %s event handler", event_method)
+
+    async def close(self) -> None:
+        await super().close()
+        if hasattr(self, "http_client"):
+            await self.http_client.close()
+
+
+async def run(config: Config) -> None:
+    """Run the bot until it is told to stop with SIGINT or SIGTERM."""
+    task = asyncio.current_task()
+    stopping = False
+
+    def stop() -> None:
+        nonlocal stopping
+        # A second signal must not interrupt the shutdown.
+        if not stopping:
+            stopping = True
+            logger.info("Shutting down")
+            if task is not None:
+                task.cancel()
+
+    loop = asyncio.get_running_loop()
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        # Windows has no signal handlers in asyncio. Ctrl+C still works there.
+        with contextlib.suppress(NotImplementedError):
+            loop.add_signal_handler(signum, stop)
+
+    try:
+        async with UltimateHackingBot(config) as bot:
+            await bot.start(config.token)
+    except asyncio.CancelledError:
+        if not stopping:
+            raise
+
+
+def main() -> int:
+    """Return the exit code of the process."""
+    # The bot doesn't use voice, so its missing libraries are not worth a warning.
+    discord.VoiceClient.warn_nacl = False
+    discord.VoiceClient.warn_dave = False
+    try:
+        config = load_config()
+        setup_logging(
+            config.log_level,
+            log_file=config.log_file,
+            max_bytes=config.log_max_bytes,
+            backup_count=config.log_backup_count,
+        )
+        asyncio.run(run(config))
+    except ConfigError as error:
+        logger.critical("%s", error)
+        return EXIT_CONFIG
+    except discord.LoginFailure:
+        logger.critical("Discord rejected DISCORD_TOKEN")
+        return EXIT_CONFIG
+    except KeyboardInterrupt:
+        pass
+    except Exception:
+        logger.exception("The bot stopped unexpectedly")
+        return 1
+    return 0

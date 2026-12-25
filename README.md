@@ -1,5 +1,90 @@
 # Ultimate-hacking-bot
 
 [![Discord](https://img.shields.io/discord/754001738184392704?logo=discord&label=Discord)](https://discord.skerritt.blog)
+[![CI](https://github.com/bee-san/Ultimate-hacking-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/bee-san/Ultimate-hacking-bot/actions/workflows/ci.yml)
 
 The UHB provides infosec tools, all in one place available to everyone.
+
+| Command | What it does | Source |
+| --- | --- | --- |
+| `/ciphey text` | Decodes or decrypts text without knowing how | [Ciphey](https://github.com/bee-san/Ciphey) |
+| `/crack hash` | Looks up MD5, NTLM, SHA-1 and SHA-256 hashes | [Weakpass](https://weakpass.com) |
+| `/identify text` | Says what a hash or other text could be | [Name-That-Hash](https://github.com/bee-san/Name-That-Hash), [pyWhat](https://github.com/bee-san/pyWhat) |
+| `/binaries name` | Shows ways to abuse a binary | [GTFOBins](https://gtfobins.org), [LOLBAS](https://lolbas-project.github.io) |
+| `/tldr command` | Shows short examples for a command line tool | [tldr-pages](https://github.com/tldr-pages/tldr) |
+| `/revshells name` | Finds a reverse shell | |
+
+## Run it
+
+You need Python 3.11 or newer on Linux (x86-64 or ARM64) or an Apple silicon Mac, and a bot token from the [Discord developer portal](https://discord.com/developers/applications). The bot needs no privileged intents.
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env    # then put your token in it
+.venv/bin/python main.py
+```
+
+The bot reads `.env` from the repository root on start. Variables already set in the environment win over the file.
+
+Or with Docker:
+
+```sh
+docker build -t uhb .
+docker run --rm --env-file .env uhb
+```
+
+## Settings
+
+Every setting is read once at start by `uhb/config.py`. The order is: the environment, then `.env`, then the defaults in `config.toml`. An empty value counts as not set. `UHB_ENV_FILE` points at another `.env` file if you keep it somewhere else.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DISCORD_TOKEN` | none | The bot token. Required. Copy it from the Discord developer portal without a `Bot ` prefix. |
+| `UHB_HIDDEN_REPLIES` | `false` | `true`: only the person who used a command sees the answer |
+| `UHB_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` |
+| `UHB_LOG_FILE` | none | Also write the log to this file, rotated when it reaches `UHB_LOG_MAX_BYTES` |
+| `UHB_LOG_MAX_BYTES` | `5242880` | Size at which the log file is rotated, in bytes |
+| `UHB_LOG_BACKUP_COUNT` | `5` | Rotated log files to keep; `0` keeps none |
+| `UHB_GUILD_ID` | none | Registers the commands in this server only, for development |
+| `UHB_HTTP_TIMEOUT` | `10` | Seconds to wait for an answer from GTFOBins, LOLBAS, tldr-pages and Weakpass |
+| `UHB_HTTP_MAX_BYTES` | `5242880` | Largest answer to accept from those sites, in bytes |
+| `UHB_CIPHEY_TIMEOUT` | `10` | Whole seconds `/ciphey` may search before it gives up |
+| `UHB_CIPHEY_MAX_PARALLEL` | `2` | How many `/ciphey` searches may run at once |
+| `UHB_COOLDOWN_SECONDS` | `30` | Seconds a user waits between uses of `/ciphey` and `/crack` |
+| `SHODAN_API_KEY` | none | Not used yet |
+| `UHB_ENV_FILE` | `.env` | Path of the `.env` file to read instead of the one next to `config.toml` |
+
+`config.toml` holds the bot's own defaults and is not secret:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `bot.description` | `Ultimate hacking bot` | Shown in Discord's list of the bot's commands |
+| `bot.hidden_replies` | `false` | Same as `UHB_HIDDEN_REPLIES` |
+| `bot.log_level` | `INFO` | Same as `UHB_LOG_LEVEL` |
+| `bot.log_file` | empty | Same as `UHB_LOG_FILE` |
+| `bot.log_max_bytes` | `5242880` | Same as `UHB_LOG_MAX_BYTES` |
+| `bot.log_backup_count` | `5` | Same as `UHB_LOG_BACKUP_COUNT` |
+
+The bot checks the settings before it connects. A missing token, a token that doesn't look like one, an unknown log level, a server ID that isn't a number or a limit that isn't a positive number stops it with a message naming the setting, and it exits with code 78. A restart doesn't help then, so with systemd use `RestartPreventExitStatus=78`.
+
+## Work on it
+
+```sh
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/pytest
+```
+
+`uhb/services/` has what the commands do, without any Discord code. `cogs/` connects it to slash commands. Raise `UserError` for anything the user should read. The error handler shows it, and logs everything else as a bug.
+
+## Logging and errors
+
+Logging goes through the standard `logging` module (`uhb/logging_config.py` sets up the root logger once at start). Every line has the time, level, module name and message. By default it goes to stderr; set `UHB_LOG_FILE` to also write a rotating file.
+
+Every failed slash command is answered with an embed by `CommandTree.on_error` in `uhb/bot.py`: user errors show their text, cooldowns and missing permissions get a plain message, bad arguments and unknown commands get a hint to try again, and anything unexpected is logged with a full traceback and an 8-character reference that is shown to the user. What a person typed is not logged, though the traceback of a bug can repeat part of it. Exceptions in event listeners are logged by `on_error`.
+
+Background loops should use `@logged_loop(...)` from `uhb/tasks.py` instead of `@tasks.loop(...)`: an exception in the body is logged with its traceback and the loop keeps running, where `discord.ext.tasks` would stop it.
+
+## Licence
+
+[GPL-3.0](LICENSE)

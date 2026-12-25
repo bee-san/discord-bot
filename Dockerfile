@@ -1,16 +1,16 @@
-FROM ubuntu:22.04
-RUN export DEBIAN_FRONTEND=noninteractive \ 
-    && apt-get update -y \
-    && apt install git -y \
-    && apt-get update -y \
-    && apt upgrade -y \
-    && apt install python3-dev openssl gcc -y \
-    && apt install libffi-dev -y \
-    && apt install python3 -y \
-    && apt install python3-pip -y \
-    && RUN curl https://sh.rustup.rs -sSf | bash -s -- -y \
-    && pip3 install --upgrade pip \
-    && git clone https://github.com/bee-san/Ultimate-hacking-bot.git
-WORKDIR /Ultimate-hacking-bot
-RUN pip3 install -r requirements.txt
-ENTRYPOINT [ "python3", "main.py" ]
+FROM python:3.13-slim
+
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir --require-hashes --only-binary :all: -r requirements.txt
+COPY main.py config.toml ./
+COPY cogs cogs
+COPY data data
+COPY uhb uhb
+
+RUN useradd --create-home uhb
+USER uhb
+
+CMD ["python", "main.py"]

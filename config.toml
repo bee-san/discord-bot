@@ -1,8 +1,13 @@
+# Defaults for the bot. The environment variables in .env.example override them.
+# Secrets do not belong here: put them in .env or the environment.
 [bot]
-prefix = "$"
 description = "Ultimate hacking bot"
+# true: only the person who used a command sees the answer.
 hidden_replies = false
-
-[apis]
-shodan = ""
-ciphey = ""
+log_level = "INFO"
+# Empty: log to stderr only. A path (for example "logs/uhb.log") also writes
+# to a file that is rotated when it reaches log_max_bytes.
+log_file = ""
+log_max_bytes = 5242880
+# Old rotated files to keep. 0 keeps none.
+log_backup_count = 5
