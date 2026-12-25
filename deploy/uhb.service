@@ -1,0 +1,34 @@
+# systemd user unit of the bot. deploy/start.sh installs it and fills in @DIR@.
+#
+# People paste hostile text into this bot, so a hole in it must not reach
+# anything else on the machine: no root, no capabilities, nothing writable but a
+# small /tmp, no mounts, no ports, and a network without private addresses.
+[Unit]
+Description=Ultimate Hacking Bot
+
+[Service]
+Type=notify
+NotifyAccess=all
+ExecStart=/usr/bin/podman --events-backend=none run \
+    --name uhb --replace --rm --detach --pull=never \
+    --sdnotify=conmon --cgroups=split --log-driver=journald \
+    --network=uhb-isolated --dns-search=. --hosts-file=none --hostname=uhb \
+    --user=uhb --cap-drop=all --security-opt=no-new-privileges \
+    --read-only --read-only-tmpfs=false \
+    --tmpfs=/tmp:rw,size=16m,mode=1777,noexec,nosuid,nodev \
+    --memory=700m --memory-swap=700m --cpus=2 --pids-limit=100 --ulimit=core=0 \
+    --env-file=@DIR@/.env \
+    localhost/uhb:latest
+ExecStop=/usr/bin/podman --events-backend=none stop --ignore --time=15 uhb
+Restart=always
+RestartSec=5
+# The token is missing or wrong. Another try would not change that.
+RestartPreventExitStatus=78
+TimeoutStopSec=30
+KillMode=mixed
+Delegate=yes
+# If a search needs too much memory, only that search ends.
+OOMPolicy=continue
+
+[Install]
+WantedBy=default.target
