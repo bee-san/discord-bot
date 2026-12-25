@@ -41,8 +41,11 @@ jobs:
           code=0
           docker run --rm uhb || code=$?
           test "$code" -eq 78
-      - name: The worker runs in the image
+      - name: The worker runs in the image, with the limits of deploy/uhb.service
         run: |
           echo '{"task": "identify", "text": "aGVsbG8gdGhlcmUgZ2VuZXJhbA=="}' |
-            docker run --rm -i uhb python -I uhb/services/worker.py |
+            docker run --rm -i --read-only --cap-drop all --memory 700m \
+              --security-opt no-new-privileges --pids-limit 100 \
+              uhb python -I uhb/services/worker.py |
             grep '"name": "Base64"'
+      - run: shellcheck -x deploy/*.sh

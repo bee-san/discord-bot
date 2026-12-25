@@ -191,8 +191,9 @@ class Ciphey:
             if process.returncode is None:
                 process.kill()
                 await process.wait()
-        if process.returncode == -signal.SIGABRT:
-            # Rust ends the process like this when it can't get more memory.
+        if process.returncode in (-signal.SIGABRT, -signal.SIGKILL):
+            # Rust ends the process with SIGABRT when it can't get more memory. The
+            # kernel uses SIGKILL when the container is at its limit.
             raise UserError(
                 "This text needs too much memory to decode. Try a shorter part of it."
             )

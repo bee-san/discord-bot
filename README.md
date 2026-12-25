@@ -77,6 +77,18 @@ docker build -t uhb .
 docker run --rm --env-file .env uhb
 ```
 
+### Keep it running on a server
+
+`deploy/` runs the bot as a systemd user service with rootless Podman 5. It needs no root. Clone the repository, put the token in `.env` and use these scripts:
+
+- `deploy/start.sh` builds the image, installs the service, starts it and waits until the bot is online. Run it again after you change `.env`. Once, run `loginctl enable-linger` too, so that the bot starts with the server and not when you log in.
+- `deploy/update.sh` brings the bot to the newest `main`. If that version doesn't come online, it goes back to the one from before.
+- `deploy/status.sh` shows whether the bot is online, its version, its memory and its last log lines. For the whole log, use `journalctl --user -u uhb`.
+
+People send hostile text to a public bot, so the container gets as little as possible: an unprivileged user without capabilities, a read-only file system with a small `/tmp`, no mounts, no ports, and limits on memory, CPU and processes. Its network reaches the internet, but no private, link-local or Tailscale addresses. `deploy/uhb.service` has the limits and `deploy/lib.sh` the network. If two very large texts need more than the 700 MB together, one of the two searches ends with a message, and the bot goes on.
+
+Settings of one machine go in `deploy/local.sh`, which git ignores. The top of `deploy/lib.sh` says what it can contain.
+
 ### Let people install it
 
 A server can install the bot, and so can a person, who then has the commands and the menus in every server and direct message. For the second one, open the bot in the [developer portal](https://discord.com/developers/applications), go to **Installation**, turn on **User Install** next to **Guild Install** under **Installation Contexts**, and give both the scope `applications.commands` under **Default Install Settings** (**Guild Install** also needs `bot`). Then restart the bot. While **User Install** is off, the bot says so in its log, and its commands only work in servers that have installed it.

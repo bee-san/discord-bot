@@ -5,3 +5,6 @@ __pycache__/
 .ruff_cache/
 *.log
 logs/
+
+# Settings of one machine for the scripts in deploy/
+deploy/local.sh

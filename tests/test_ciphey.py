@@ -164,8 +164,9 @@ async def test_ciphey_does_not_get_the_token(tmp_path, monkeypatch):
     assert "DISCORD_TOKEN" not in seen.read_text()
 
 
-async def test_a_text_that_needs_too_much_memory(tmp_path):
-    runner = Ciphey(script(tmp_path, "kill -ABRT $$"))
+@pytest.mark.parametrize("name", ["ABRT", "KILL"])
+async def test_a_text_that_needs_too_much_memory(tmp_path, name):
+    runner = Ciphey(script(tmp_path, f"kill -{name} $$"))
     with pytest.raises(UserError, match="too much memory"):
         await runner.decode("text")
 
