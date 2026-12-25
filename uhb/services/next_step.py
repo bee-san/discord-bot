@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from uhb.errors import UserError
-from uhb.services.cracking import find_hash
+from uhb.services.cracking import find_hash, find_hashes
 from uhb.services.identify import Guess
 
 # From here on, Ciphey has decoded the text into something readable.
@@ -23,8 +23,9 @@ class Action(Enum):
 @dataclass(frozen=True)
 class Step:
     action: Action
-    # What the action is for: the text, or the hash in it.
-    text: str
+    # What the action is for: the text, or parts of it such as hashes. If there are
+    # several, the person chooses.
+    texts: tuple[str, ...]
 
 
 def clean(text: str) -> str:
@@ -37,25 +38,36 @@ def clean(text: str) -> str:
     return text
 
 
-def next_step(
-    text: str, guesses: Sequence[Guess], *, has_encoded_part: bool = False
-) -> Step | None:
-    """The sensible next step for a text that Ciphey made these guesses about."""
+def next_steps(
+    text: str,
+    guesses: Sequence[Guess],
+    *,
+    has_encoded_part: bool = False,
+    encoded_parts: Sequence[str] = (),
+) -> tuple[Step, ...]:
+    """The sensible next steps for a text that Ciphey made these guesses about.
+
+    Without `encoded_parts`, the whole text is decoded.
+    """
+    parts = tuple(encoded_parts) or (text,)
     best = guesses[0] if guesses else None
     encoded = best is not None and best.kind in ("encoding", "cipher")
     # Hex of a short text is as long as a hash.
     if encoded and best.confidence >= SURE:
-        return Step(Action.DECODE, text)
-    if digest := find_hash(text):
-        return Step(Action.CRACK, digest)
-    if encoded or has_encoded_part:
-        return Step(Action.DECODE, text)
-    return None
+        return (Step(Action.DECODE, parts),)
+    steps = []
+    hashes = find_hashes(text)
+    if hashes:
+        steps.append(Step(Action.CRACK, hashes))
+    if has_encoded_part or (encoded and not hashes):
+        no_hashes = tuple(part for part in parts if not find_hash(part))
+        steps.append(Step(Action.DECODE, no_hashes or parts))
+    return tuple(steps)
 
 
 def step_after_decoding(text: str, guesses: Sequence[Guess]) -> Step | None:
     """The next step when Ciphey found no plaintext: a hash may be in the way."""
     for place in (text, *(guess.preview for guess in guesses[:1])):
-        if digest := find_hash(place):
-            return Step(Action.CRACK, digest)
+        if hashes := find_hashes(place):
+            return Step(Action.CRACK, hashes)
     return None

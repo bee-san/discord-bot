@@ -11,13 +11,12 @@ URL = "https://weakpass.com/api/v1/search/{hash}.json"
 
 # MD5 and NTLM have 32 digits, SHA-1 has 40 and SHA-256 has 64.
 _HASH = re.compile(
-    r"(?<![0-9a-z])(?:[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})(?![0-9a-z])",
+    r"(?<![0-9a-z])"
+    # Windows dumps have the old LM hash before the NTLM hash. Only the second one
+    # is of the whole password.
+    r"(?:[0-9a-f]{32}:(?=[0-9a-f]{32}(?![0-9a-z])))?"
+    r"([0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})(?![0-9a-z])",
     re.IGNORECASE,
-)
-# Windows dumps have the old LM hash before the NTLM hash. Only the second one is
-# of the whole password.
-_LM_AND_NTLM = re.compile(
-    r"(?<![0-9a-z])[0-9a-f]{32}:([0-9a-f]{32})(?![0-9a-z])", re.IGNORECASE
 )
 
 CACHE_SIZE = 1000
@@ -32,12 +31,15 @@ class Cracked:
     hash_type: str
 
 
+def find_hashes(text: str) -> tuple[str, ...]:
+    """The hashes in a text that Weakpass could know."""
+    return tuple(dict.fromkeys(match[1].lower() for match in _HASH.finditer(text)))
+
+
 def find_hash(text: str) -> str | None:
-    """The first hash in a text that Weakpass could know."""
-    if both := _LM_AND_NTLM.search(text):
-        return both[1].lower()
+    """The first of find_hashes()."""
     found = _HASH.search(text)
-    return found[0].lower() if found else None
+    return found[1].lower() if found else None
 
 
 class Weakpass:

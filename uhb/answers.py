@@ -1,4 +1,4 @@
-"""The answers of /ciphey, /crack and /identify.
+"""The answers of /ciphey, /crack and /identify, and of the menus of a message.
 
 Each function builds a reply for finish(). A `step` is the next step that gets a
 button below it.
@@ -6,6 +6,8 @@ button below it.
 
 from collections.abc import Sequence
 from typing import Any
+
+import discord
 
 from uhb import theme
 from uhb.errors import UserError
@@ -46,6 +48,25 @@ def _hashcat(hashes: Sequence[HashType]) -> str | None:
     )
 
 
+def choose(action: Action, count: int, shown: int) -> discord.Embed:
+    """Ask which part of a text to go on with."""
+    if action is Action.CRACK:
+        title, text = "Choose a hash to crack", f"There are {count} hashes in this."
+    else:
+        title = "Choose what to decode"
+        text = f"{count} parts of this could be encoded."
+    if count > shown:
+        text += f" The menu has the first {shown}."
+    return theme.hint(title, text)
+
+
+def add_text(reply: dict[str, Any], text: str) -> None:
+    """Show which text an answer is about, because the person didn't type it."""
+    reply["embed"].insert_field_at(
+        0, name="Text", value=theme.code_block(text, limit=300), inline=False
+    )
+
+
 def decoded(answer: Answer) -> dict[str, Any]:
     """The plaintext, or those of the encoded parts of a longer text."""
     found = [part for part in answer.parts if part.path] or [answer]
@@ -67,7 +88,7 @@ def decoded(answer: Answer) -> dict[str, Any]:
         embed.add_field(
             name="Not certain",
             value=f"Ciphey is {answer.confidence:.0%} sure of this. If it looks wrong, "
-            "enter a word of the right answer as `crib`.",
+            "use `/ciphey` with a `crib`: a word of the right answer.",
             inline=False,
         )
     if any("JWT" in part.path for part in found):
@@ -87,7 +108,8 @@ def readable(answer: Answer, crib: str | None, step: Step | None) -> dict[str, A
         text += _try_next(f"Press Crack to look the hash in it up in {WEAKPASS}.")
     elif not crib:
         text += _try_next(
-            "If there is more behind it, enter a word of the answer as `crib`."
+            "If there is more behind it, use `/ciphey` with a `crib`: a word of the "
+            "answer."
         )
     return {"embed": theme.hint("Already readable", text)}
 
@@ -134,11 +156,11 @@ def not_decoded(answer: Answer, crib: str | None, step: Step | None) -> dict[str
     if crib:
         steps.append("Leave out `crib`, or enter a shorter part of the word.")
     else:
-        steps.append("Enter a word that must be in the answer as `crib`.")
+        steps.append("Use `/ciphey` with a `crib`: a word that must be in the answer.")
     if answer.status == "timed_out":
-        steps.append("Enter a shorter part of the text.")
+        steps.append("Try a shorter part of the text.")
     elif answer.guesses and answer.guesses[0].kind == "cipher":
-        steps.append("Enter a longer text, if there is one. That is easier to solve.")
+        steps.append("Try a longer text, if there is one. That is easier to solve.")
     else:
         steps.append("Check that nothing is missing from the text.")
     return {"embed": theme.error(text + _try_next(*steps))}
@@ -150,6 +172,8 @@ def _name(identified: Identified, best: Guess | None, has_hash: bool) -> str:
         return f"a hash: {best.name}"
     if has_hash:
         return "text with a hash in it"
+    if best and best.kind == "random" and identified.inside:
+        return "text with a known format in it"
     if best:
         return "random or encrypted data" if best.kind == "random" else best.name
     if identified.formats:
@@ -157,19 +181,34 @@ def _name(identified: Identified, best: Guess | None, has_hash: bool) -> str:
     return "text"
 
 
-def identified_as(identified: Identified, step: Step | None) -> dict[str, Any]:
+def _why(
+    identified: Identified, best: Guess | None, steps: Sequence[Step], has_hash: bool
+) -> str | None:
+    """What speaks for the best guess, unless what is inside the text says more."""
+    if best is None or has_hash or (best.kind == "random" and identified.inside):
+        return None
+    if best.kind in ("encoding", "cipher", "random"):
+        return f"Why: {'; '.join(best.evidence)}."
+    if best.kind == "plaintext" and not steps:
+        return "It is readable as it is, so there is nothing to decode."
+    return None
+
+
+def identified_as(
+    identified: Identified, steps: Sequence[Step], *, with_buttons: bool = True
+) -> dict[str, Any]:
+    """Say what a text looks like. A shared answer comes without the buttons."""
     best = identified.guesses[0] if identified.guesses else None
     if best is None and not identified.formats and not identified.inside:
         raise UserError(
             "Nothing that Ciphey, Name-That-Hash or pyWhat knows fits this text. "
             "Check that it is complete."
         )
-    has_hash = step is not None and step.action is Action.CRACK
-    sections = []
-    if best and best.kind in ("encoding", "cipher", "random") and not has_hash:
-        sections.append(f"Why: {'; '.join(best.evidence)}.")
-    elif best and best.kind == "plaintext" and step is None:
-        sections.append("It is readable as it is, so there is nothing to decode.")
+    actions = [step.action for step in steps]
+    can_crack = Action.CRACK in actions
+    has_hash = can_crack or identified.has_hash
+    why = _why(identified, best, steps, has_hash)
+    sections = [why] if why else []
     # Each limit is small enough for all of them to fit into one embed.
     for title, lines in (
         ("Hash types", identified.hashes),
@@ -179,10 +218,11 @@ def identified_as(identified: Identified, step: Step | None) -> dict[str, Any]:
         if lines:
             text = theme.code_block("\n".join(map(str, lines)), limit=1100)
             sections.append(f"**{title}**\n{text}")
-    if has_hash:
+    if with_buttons and can_crack:
         sections.append(f"Press Crack to look the hash up in {WEAKPASS}.")
-    elif step:
-        sections.append("Press Decode to let Ciphey read it.")
+    if with_buttons and Action.DECODE in actions:
+        what = "the encoded part" if has_hash else "it"
+        sections.append(f"Press Decode to let Ciphey read {what}.")
     name = _name(identified, best, has_hash)
     return result(f"Looks like {name}", "\n".join(sections))
 

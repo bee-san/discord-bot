@@ -112,6 +112,16 @@ async def test_identify_what_is_inside_a_text(runner):
     )
 
 
+async def test_identify_hashes_inside_a_text(runner):
+    bcrypt = "$2a$05$LhayLxezLhK1LhWvKxCyLOj0j1u.Kj0jZ0pEmm134uzrQlFvQJLF6"
+    identified = await runner.identify(f"mine is {MD5} and yours is {bcrypt}, right?")
+    first, second = identified.inside
+    assert first.startswith(f"{MD5}: could be a hash (MD5, ")
+    assert "could be a hash (bcrypt, " in second
+    assert identified.has_hash
+    assert not identified.has_encoded_part
+
+
 def script(tmp_path, body):
     file = tmp_path / "ciphey"
     file.write_text(f"#!/bin/sh\n{body}\n")

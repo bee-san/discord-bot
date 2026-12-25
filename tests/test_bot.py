@@ -21,6 +21,8 @@ from uhb.config import Config
 from uhb.errors import UserError
 
 COMMANDS = {
+    "Decode with Ciphey",
+    "What is this?",
     "binaries",
     "ciphey",
     "crack",
@@ -67,9 +69,46 @@ async def test_all_commands_are_registered(bot):
     assert {command.name for command in commands} == COMMANDS
     for command in commands:
         payload = command.to_dict(bot.tree)
+        # A person can install the bot too, and then it works everywhere.
+        assert payload["integration_types"] == [0, 1]
+        assert payload["contexts"] == [0, 1, 2]
+        if isinstance(command, app_commands.ContextMenu):
+            continue
         assert payload["description"] != "…"
         assert all(option["description"] != "…" for option in payload["options"])
     bot.tree.sync.assert_awaited_once_with(guild=None)
+
+
+async def test_without_user_install_the_commands_are_for_servers(bot, caplog):
+    config = {"scopes": [], "permissions": "0"}
+    bot._application = MagicMock(user_integration_config=config)
+    bot.check_installs()
+    assert bot.tree.allowed_installs.user
+    assert not caplog.records
+
+    bot._application = MagicMock(user_integration_config=None)
+    bot.check_installs()
+    assert "User Install" in caplog.text
+    for command in bot.tree.get_commands():
+        assert command.to_dict(bot.tree)["integration_types"] == [0]
+
+
+async def test_a_command_can_be_for_servers_only(bot):
+    @bot.tree.command(description="Needs a server")
+    @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
+    @app_commands.allowed_installs(guilds=True, users=False)
+    async def ban(interaction: discord.Interaction) -> None: ...
+
+    payload = ban.to_dict(bot.tree)
+    assert payload["integration_types"] == [0]
+    assert payload["contexts"] == [0]
+
+
+async def test_the_menus_go_with_their_cog(bot):
+    await bot.reload_extension("cogs.cryptography")
+    assert len(bot.tree.get_commands(type=discord.AppCommandType.message)) == 2
+    await bot.unload_extension("cogs.cryptography")
+    assert not bot.tree.get_commands(type=discord.AppCommandType.message)
 
 
 async def test_no_privileged_intents(bot):

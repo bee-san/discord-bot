@@ -37,6 +37,8 @@ async def test_help_lists_the_commands_by_category(bot):
         "`/hash text`: Hash text with MD5, SHA-1, SHA-256 and SHA-512",
         "`/identify text`: Find out what a hash or other text could be",
         "`/jwt token`: Read a JSON Web Token without its key",
+        "`Decode with Ciphey`: right-click or long-press a message and open Apps",
+        "`What is this?`: right-click or long-press a message and open Apps",
     ]
     assert research.startswith("**Research**\n`/binaries name`")
     assert embed.footer.text == theme.FOOTER
@@ -57,4 +59,4 @@ async def test_help_finds_new_commands_and_menus(bot):
     description = (await help_embed(bot)).description
     assert "**Other**" in description
     assert "`/new thing a`: Does something new" in description
-    assert "`Decode`: right-click a message and open Apps" in description
+    assert "`Decode`: right-click or long-press a message and open Apps" in description

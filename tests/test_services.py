@@ -8,16 +8,17 @@ from uhb.errors import UserError
 from uhb.services import binaries, cracking, encoding, revshells, tldr
 from uhb.services.binaries import Binaries
 from uhb.services.cracking import Weakpass
-from uhb.services.identify import Guess, read_identified
+from uhb.services.identify import Guess, hashes_inside, read_identified
 from uhb.services.next_step import (
     Action,
     Step,
     clean,
-    next_step,
+    next_steps,
     step_after_decoding,
 )
 
 MD5 = "5f4dcc3b5aa765d61d8327deb882cf99"
+BCRYPT = "$2a$05$LhayLxezLhK1LhWvKxCyLOj0j1u.Kj0jZ0pEmm134uzrQlFvQJLF6"
 
 
 # cracking
@@ -80,7 +81,37 @@ def test_a_part_of_a_longer_word_is_left_out():
         },
     )
     assert identified.inside == (f"{MD5}: could be a hash", "admin@example.com: Email")
+    # The hash isn't worth decoding.
+    assert not identified.has_encoded_part
+
+
+def test_a_hash_inside_a_text_is_named():
+    text = f"mine is {BCRYPT}, yours {MD5}, and {MD5}"
+    assert hashes_inside(text) == [BCRYPT, MD5]
+    assert hashes_inside(MD5) == hashes_inside(f"{MD5}0 $HOME $5 a$b$c") == []
+    types = [{"name": name} for name in ("MD5", "NTLM", "MD4", "Other")]
+    identified = read_identified(
+        text, {"guesses": [], "hashes_inside": {MD5: types, BCRYPT: []}}
+    )
+    assert identified.inside == (f"{MD5}: could be a hash (MD5, NTLM, MD4)",)
+    assert identified.has_hash
+
+
+def test_an_encoded_part_that_is_a_known_key():
+    text = "key KEY1 and id ID1 and aGk="
+    answer = {
+        "guesses": [],
+        "parts": [{"text": part, "kind": "Base64"} for part in ("KEY1", "aGk=")],
+        "inside": [
+            {"matched": m, "name": n}
+            for m, n in (("KEY1", "Key"), ("ID1", "A"), ("ID1", "B"), ("ID1", "C"))
+        ],
+    }
+    identified = read_identified(text, answer)
+    assert identified.inside == ("KEY1: Key", "aGk=: Base64", "ID1: A or B")
     assert identified.has_encoded_part
+    del answer["parts"][1]
+    assert not read_identified(text, answer).has_encoded_part
 
 
 # next step
@@ -90,31 +121,47 @@ def guess(kind, confidence=0.6, preview=""):
     return Guess(kind, "name", confidence, preview=preview)
 
 
+def crack(*hashes):
+    return Step(Action.CRACK, hashes)
+
+
+def decode(*texts):
+    return Step(Action.DECODE, texts)
+
+
 @pytest.mark.parametrize(
-    ("text", "guesses", "step"),
+    ("text", "guesses", "steps"),
     [
-        (MD5, [guess("hash")], Step(Action.CRACK, MD5)),
-        (f"admin:{MD5}", [guess("random")], Step(Action.CRACK, MD5)),
+        (MD5, [guess("hash")], (crack(MD5),)),
+        (f"admin:{MD5}", [guess("random")], (crack(MD5),)),
+        (f"{MD5}\n{'a' * 40}\n{MD5}", [], (crack(MD5, "a" * 40),)),
         # 16 letters in hex are as long as an MD5 hash.
-        ("61" * 16, [guess("encoding", 0.92)], Step(Action.DECODE, "61" * 16)),
-        ("aGk=", [guess("encoding")], Step(Action.DECODE, "aGk=")),
-        ("zzz", [guess("random")], None),
-        ("hello", [guess("plaintext"), guess("cipher")], None),
-        ("hello", [], None),
+        ("61" * 16, [guess("encoding", 0.92)], (decode("61" * 16),)),
+        ("aGk=", [guess("encoding")], (decode("aGk="),)),
+        ("zzz", [guess("random")], ()),
+        ("hello", [guess("plaintext"), guess("cipher")], ()),
+        ("hello", [], ()),
     ],
 )
-def test_the_next_step(text, guesses, step):
-    assert next_step(text, guesses) == step
+def test_the_next_step(text, guesses, steps):
+    assert next_steps(text, guesses) == steps
 
 
 def test_an_encoded_part_can_be_decoded():
-    step = next_step("see aGk=", [guess("plaintext")], has_encoded_part=True)
-    assert step == Step(Action.DECODE, "see aGk=")
+    steps = next_steps("see aGk=", [guess("plaintext")], has_encoded_part=True)
+    assert steps == (decode("see aGk="),)
+
+
+def test_a_text_with_a_hash_and_something_encoded_has_two_steps():
+    steps = next_steps(
+        f"{MD5} aGk=", [], has_encoded_part=True, encoded_parts=[MD5, "aGk="]
+    )
+    assert steps == (crack(MD5), decode("aGk="))
 
 
 def test_a_hash_below_an_encoding_can_be_cracked():
     guesses = [guess("encoding", preview=MD5)]
-    assert step_after_decoding("NWY0", guesses) == Step(Action.CRACK, MD5)
+    assert step_after_decoding("NWY0", guesses) == crack(MD5)
     assert step_after_decoding("NWY0", []) is None
 
 

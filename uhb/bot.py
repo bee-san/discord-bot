@@ -31,7 +31,10 @@ EXIT_CONFIG = 78
 def _interaction_context(interaction: discord.Interaction) -> str:
     """Which command failed, for whom and where. Option values are left out."""
     command = interaction.command
-    what = f"/{command.qualified_name}" if command else "a button"
+    if isinstance(command, app_commands.ContextMenu):
+        what = f'the menu "{command.name}"'
+    else:
+        what = f"/{command.qualified_name}" if command else "a button"
     user = getattr(interaction.user, "id", "?")
     guild = getattr(interaction.guild, "id", None)
     where = f"guild {guild}" if guild is not None else "a direct message"
@@ -139,6 +142,13 @@ class UltimateHackingBot(commands.Bot):
             intents=discord.Intents(guilds=True),
             allowed_mentions=discord.AllowedMentions.none(),
             tree_cls=CommandTree,
+            # Every command works wherever a person or a server has installed the
+            # bot. One that needs a server has to rule out the other two contexts:
+            # @app_commands.guild_only() alone doesn't change these defaults.
+            allowed_installs=app_commands.AppInstallationType(guild=True, user=True),
+            allowed_contexts=app_commands.AppCommandContext(
+                guild=True, dm_channel=True, private_channel=True
+            ),
         )
         self.config = config
 
@@ -149,7 +159,21 @@ class UltimateHackingBot(commands.Bot):
         )
         for extension in EXTENSIONS:
             await self.load_extension(extension)
+        self.check_installs()
         await self.sync_commands()
+
+    def check_installs(self) -> None:
+        """Offer the commands to people only if the app can be installed by them.
+
+        Discord takes an install type for a command only if the app has it too.
+        """
+        if self.application and self.application.user_integration_config is None:
+            logger.warning(
+                "The commands only work in servers that have installed the bot. To "
+                "let people install it too, turn on Installation > User Install in "
+                "the Discord developer portal and restart the bot"
+            )
+            self.tree.allowed_installs = app_commands.AppInstallationType(guild=True)
 
     async def sync_commands(self) -> None:
         """Tell Discord which commands exist.

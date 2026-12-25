@@ -16,7 +16,13 @@ from pathlib import Path
 from typing import Literal
 
 from uhb.errors import UserError
-from uhb.services.identify import Guess, HashType, Identified, read_identified
+from uhb.services.identify import (
+    Guess,
+    HashType,
+    Identified,
+    hashes_inside,
+    read_identified,
+)
 
 SEARCH_SECONDS = 10
 IDENTIFY_SECONDS = 10
@@ -140,7 +146,12 @@ class Ciphey:
         """Say what a text could be, without searching for its plaintext."""
         try:
             answer, _ = await self._run(
-                {"task": "identify", "text": text}, IDENTIFY_SECONDS
+                {
+                    "task": "identify",
+                    "text": text,
+                    "hashes_inside": hashes_inside(text),
+                },
+                IDENTIFY_SECONDS,
             )
         except TimeoutError as error:
             raise UserError(

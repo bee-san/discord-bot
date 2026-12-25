@@ -10,6 +10,7 @@ This file is run by its path, so it can't import the rest of the bot.
 import contextlib
 import json
 import sys
+from collections.abc import Sequence
 
 import ciphey
 
@@ -34,7 +35,8 @@ def decode(text: str, timeout: int, crib: str | None = None) -> dict:
     return answer
 
 
-def identify(text: str) -> dict:
+def identify(text: str, hashes_inside: Sequence[str] = ()) -> dict:
+    """`hashes_inside` are the parts of the text that look like hashes."""
     guesses = ciphey.identify(text)["guesses"]
     best = guesses[0] if guesses else None
     if best and best["decoder"] and best["confidence"] >= SURE:
@@ -45,7 +47,8 @@ def identify(text: str) -> dict:
     import pywhat
     from name_that_hash import runner
 
-    hashes = json.loads(runner.api_return_hashes_as_json([text]))[text]
+    types = json.loads(runner.api_return_hashes_as_json([text, *hashes_inside]))
+    hashes = types.pop(text)
     if best and best["kind"] == "hash":
         return {"guesses": guesses, "hashes": hashes}
 
@@ -66,6 +69,7 @@ def identify(text: str) -> dict:
     return {
         "guesses": guesses,
         "hashes": hashes,
+        "hashes_inside": types,
         "formats": formats,
         "inside": [] if formats else patterns(boundaryless=rare),
         "parts": [

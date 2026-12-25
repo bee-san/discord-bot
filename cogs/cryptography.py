@@ -1,10 +1,13 @@
 """Commands for encoded, encrypted and hashed text.
 
 decode(), crack_hash() and name() do the work of /ciphey, /crack and /identify.
-The buttons call them too, and anything else that starts from a text can.
+The buttons and the menus of a message call them too. The answer to a message is
+hidden, and `link` is the link to that message: whoever asked can share the answer
+with it.
 """
 
 import time
+from collections.abc import Sequence
 from typing import Any, Literal
 
 import discord
@@ -13,17 +16,27 @@ from discord.ext import commands
 
 from uhb import answers, theme
 from uhb.bot import UltimateHackingBot
-from uhb.buttons import ExpiredButtons, NextStep
+from uhb.buttons import (
+    MAX_CHOICES,
+    Buttons,
+    Choice,
+    ExpiredButtons,
+    NextButton,
+    ShareButton,
+    can_share,
+)
 from uhb.cooldown import Cooldown
+from uhb.messages import link_to, read_message
 from uhb.replies import finish, result, start
 from uhb.services import encoding
 from uhb.services.ciphey import Ciphey
 from uhb.services.cracking import Weakpass, find_hash
+from uhb.services.message_text import encoded_parts, plain_text
 from uhb.services.next_step import (
     Action,
     Step,
     clean,
-    next_step,
+    next_steps,
     step_after_decoding,
 )
 
@@ -45,9 +58,46 @@ class Cryptography(commands.Cog, name="Crypto"):
         self.decoding = Cooldown(3, seconds)
         self.cracking = Cooldown(5, seconds)
         self.identifying = Cooldown(5, seconds)
+        # discord.py has no decorator for the menus of a cog.
+        self.menus = (
+            app_commands.ContextMenu(
+                name="Decode with Ciphey", callback=self.decode_message
+            ),
+            app_commands.ContextMenu(
+                name="What is this?", callback=self.identify_message
+            ),
+        )
 
     async def cog_load(self) -> None:
         self.bot.add_view(ExpiredButtons())
+        for menu in self.menus:
+            self.bot.tree.add_command(menu)
+
+    async def cog_unload(self) -> None:
+        for menu in self.menus:
+            self.bot.tree.remove_command(menu.name, type=menu.type)
+
+    async def decode_message(
+        self, interaction: discord.Interaction, message: discord.Message
+    ) -> None:
+        """Decode the part of a message that needs it, or ask which one."""
+        step = Step(Action.DECODE, tuple(encoded_parts(read_message(message))))
+        if len(step.texts) == 1:
+            self.decoding.use(interaction)
+        await self._take(interaction, step, link_to(message, interaction))
+
+    async def identify_message(
+        self, interaction: discord.Interaction, message: discord.Message
+    ) -> None:
+        """Say what is in a message."""
+        text = read_message(message)
+        self.identifying.use(interaction)
+        await self.name(
+            interaction,
+            plain_text(text),
+            parts=encoded_parts(text),
+            link=link_to(message, interaction),
+        )
 
     @app_commands.command(description="Decode or decrypt text without knowing how")
     @app_commands.describe(
@@ -105,20 +155,20 @@ class Cryptography(commands.Cog, name="Crypto"):
         text: str,
         *,
         crib: str | None = None,
-        hidden: bool | None = None,
+        link: str | None = None,
     ) -> None:
         """Answer with the plaintext of a text. The caller counts the cooldown."""
-        hidden = self.hidden if hidden is None else hidden
         text = clean(text)
         await start(
             interaction,
             theme.DECRYPTING,
             "Ciphey is looking for a way to read this text.",
-            hidden=hidden,
+            hidden=self._hides(link),
         )
         answer = await self.ciphey_runner.decode(text, crib)
         step = None
-        if answer.status == "decoded" or any(part.path for part in answer.parts):
+        solved = answer.status == "decoded" or any(part.path for part in answer.parts)
+        if solved:
             reply = answers.decoded(answer)
         elif answer.status == "plain":
             step = step_after_decoding(text, ())
@@ -130,18 +180,21 @@ class Cryptography(commands.Cog, name="Crypto"):
                 reply = answers.is_hash(answer.hashes, tried, step)
             else:
                 reply = answers.not_decoded(answer, crib, step)
-        self._add_button(interaction, reply, step, hidden)
-        await finish(interaction, reply, hidden=hidden)
+        # An answer about some parts of a text shows them already.
+        if link and not (solved and answer.parts):
+            answers.add_text(reply, text)
+        await self._answer(
+            interaction,
+            reply,
+            [step] if step else [],
+            link=link,
+            shared=reply if solved else None,
+        )
 
     async def crack_hash(
-        self,
-        interaction: discord.Interaction,
-        text: str,
-        *,
-        hidden: bool | None = None,
+        self, interaction: discord.Interaction, text: str, *, link: str | None = None
     ) -> None:
         """Answer with the password of a hash. The caller counts the cooldown."""
-        hidden = self.hidden if hidden is None else hidden
         text = clean(text)
         digest = find_hash(text)
         doing = (
@@ -149,70 +202,111 @@ class Cryptography(commands.Cog, name="Crypto"):
             if digest
             else "Reading this."
         )
-        await start(interaction, theme.JACKING_IN, doing, hidden=hidden)
+        await start(interaction, theme.JACKING_IN, doing, hidden=self._hides(link))
         if digest:
             started = time.monotonic()
             cracked = await self.weakpass.look_up(digest)
             if cracked:
                 seconds = time.monotonic() - started
                 reply = answers.cracked(cracked, digest, seconds)
-                await finish(interaction, reply, hidden=hidden)
+                await self._answer(interaction, reply, link=link, shared=reply)
                 return
 
         text = digest or text
         identified = await self.ciphey_runner.identify(text)
-        step = next_step(
+        steps = next_steps(
             text, identified.guesses, has_encoded_part=identified.has_encoded_part
         )
-        if step and step.action is Action.CRACK:
-            step = None  # That is what was just tried.
-        reply = answers.not_cracked(identified, digest, step)
-        self._add_button(interaction, reply, step, hidden)
-        await finish(interaction, reply, hidden=hidden)
+        # Crack is what was just tried.
+        steps = [step for step in steps if step.action is not Action.CRACK]
+        reply = answers.not_cracked(identified, digest, steps[0] if steps else None)
+        await self._answer(interaction, reply, steps, link=link)
 
     async def name(
         self,
         interaction: discord.Interaction,
         text: str,
         *,
-        hidden: bool | None = None,
+        parts: Sequence[str] = (),
+        link: str | None = None,
     ) -> None:
-        """Answer with what a text could be. The caller counts the cooldown."""
-        hidden = self.hidden if hidden is None else hidden
+        """Answer with what a text could be. The caller counts the cooldown.
+
+        `parts` is what the Decode button offers, instead of the whole text.
+        """
         text = clean(text)
         await start(
             interaction,
             theme.JACKING_IN,
             "Comparing this text with known encodings, hashes and formats.",
-            hidden=hidden,
+            hidden=self._hides(link),
         )
         identified = await self.ciphey_runner.identify(text)
-        step = next_step(
-            text, identified.guesses, has_encoded_part=identified.has_encoded_part
+        steps = next_steps(
+            text,
+            identified.guesses,
+            has_encoded_part=identified.has_encoded_part,
+            encoded_parts=parts,
         )
-        reply = answers.identified_as(identified, step)
-        self._add_button(interaction, reply, step, hidden)
-        await finish(interaction, reply, hidden=hidden)
+        await self._answer(
+            interaction,
+            answers.identified_as(identified, steps),
+            steps,
+            link=link,
+            shared=answers.identified_as(identified, steps, with_buttons=False),
+        )
 
-    def _add_button(
+    def _hides(self, link: str | None) -> bool:
+        return self.hidden or link is not None
+
+    async def _answer(
         self,
         interaction: discord.Interaction,
         reply: dict[str, Any],
-        step: Step | None,
-        hidden: bool,
+        steps: Sequence[Step] = (),
+        *,
+        link: str | None,
+        shared: dict[str, Any] | None = None,
     ) -> None:
-        """Put the button for the next step below a reply, if there is one."""
-        if step is None:
-            return
-        if step.action is Action.CRACK:
-            cooldown, method = self.cracking, self.crack_hash
-        else:
-            cooldown, method = self.decoding, self.decode
+        """Send a reply with its buttons. `shared` is what Share posts."""
+        buttons: list[discord.ui.Item] = [self._button(step, link) for step in steps]
+        if link and shared and can_share(interaction):
+            buttons.append(ShareButton(shared, link))
+        if buttons:
+            reply["view"] = Buttons(interaction, *buttons)
+        await finish(interaction, reply, hidden=self._hides(link))
 
+    def _button(self, step: Step, link: str | None) -> NextButton:
         async def run(pressed: discord.Interaction) -> None:
-            await method(pressed, step.text, hidden=hidden)
+            await self._take(pressed, step, link)
 
-        reply["view"] = NextStep(interaction, step.action, cooldown, run)
+        # Asking which text costs nothing. What the person then chooses does.
+        cooldown = self._cooldown(step.action) if len(step.texts) == 1 else None
+        return NextButton(step.action, run, cooldown)
+
+    def _cooldown(self, action: Action) -> Cooldown:
+        return self.cracking if action is Action.CRACK else self.decoding
+
+    async def _take(
+        self, interaction: discord.Interaction, step: Step, link: str | None
+    ) -> None:
+        """Take a step for its only text, or ask for which one.
+
+        If there is only one, the caller counts the cooldown.
+        """
+        method = self.crack_hash if step.action is Action.CRACK else self.decode
+        if len(step.texts) == 1:
+            await method(interaction, step.texts[0], link=link)
+            return
+
+        async def run(chosen: discord.Interaction, text: str) -> None:
+            await method(chosen, text, link=link)
+
+        await interaction.response.send_message(
+            embed=answers.choose(step.action, len(step.texts), MAX_CHOICES),
+            view=Choice(interaction, step.texts, run, self._cooldown(step.action)),
+            ephemeral=self._hides(link),
+        )
 
 
 async def setup(bot: UltimateHackingBot) -> None:

@@ -37,6 +37,12 @@ PICTURES = (
     ("crack", "Crypto", "ciphey", "3941de2b1cfbe343743c5a8b7b45f63a"),
     ("help", "Help", "help", None),
     ("error", "Crypto", "crack", "0123456789abcdef0123456789abcdef"),
+    (
+        "message",
+        "Crypto",
+        "identify_message",
+        "found 5f4dcc3b5aa765d61d8327deb882cf99 next to aGVsbG8gdGhlcmUgZnJpZW5k",
+    ),
 )
 
 PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><title>Reply</title>
@@ -57,7 +63,8 @@ pre { border: 1px solid #232428; padding: 7px; margin: 4px 0; white-space: pre-w
 code { padding: 1px 3px; }
 a { color: #00a8fc; text-decoration: none; }
 .button { display: inline-block; background: #5865f2; color: #fff; font-size: 14px;
-  font-weight: 500; border-radius: 8px; padding: 6px 16px; margin: 2px 0 10px; }
+  font-weight: 500; border-radius: 8px; padding: 6px 16px; margin: 2px 8px 10px 0; }
+.secondary { background: #4e5058; }
 </style>%s"""
 
 
@@ -79,7 +86,7 @@ def markdown(text: str) -> str:
 
 def draw(embed: discord.Embed, view: discord.ui.View | None) -> str:
     buttons = "".join(
-        f'<div class="button">{html.escape(button.label)}</div>'
+        f'<div class="button {button.style.name}">{html.escape(button.label)}</div>'
         for button in (view.children if view else ())
     )
     fields = "".join(
@@ -95,7 +102,7 @@ def draw(embed: discord.Embed, view: discord.ui.View | None) -> str:
 
 
 def fake_interaction() -> MagicMock:
-    interaction = MagicMock(extras={})
+    interaction = MagicMock(extras={}, guild_id=1)
     interaction.user.id = 1
     interaction.response.send_message = AsyncMock()
     interaction.edit_original_response = AsyncMock()
@@ -117,18 +124,26 @@ def shown(interaction: MagicMock) -> list[tuple[discord.Embed, discord.ui.View |
 async def replies(
     bot: UltimateHackingBot, cog_name: str, command: str, text: str | None
 ) -> list[tuple[discord.Embed, discord.ui.View | None]]:
-    """Run a command, press the button below its answer, and return all of it."""
+    """Run a command, press the button below its answer, and return all of it.
+
+    The buttons below the answer to a message are left alone.
+    """
     interaction = fake_interaction()
     cog = bot.get_cog(cog_name)
     arguments = [] if text is None else [text]
+    method = getattr(cog, command)
     try:
-        await getattr(cog, command).callback(cog, interaction, *arguments)
+        if command.endswith("_message"):
+            message = MagicMock(content=text, embeds=[], message_snapshots=[])
+            await method(interaction, message)
+            return shown(interaction)
+        await method.callback(cog, interaction, *arguments)
     except Exception as error:
         await fail(interaction, describe_error(interaction, error))
     answers = shown(interaction)
     if view := answers[-1][1]:
         pressed = fake_interaction()
-        await view.start(pressed)
+        await view.children[0].callback(pressed)
         answers += shown(pressed)[-1:]
     return answers
 

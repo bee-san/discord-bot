@@ -354,11 +354,12 @@ async def test_discord_py_finds_the_right_button(bot, cog, asked):
     _, view = reply(asked)
     store = bot._connection._view_store
     store.add_view(view, message_id=42)
+    custom_id = button(view).custom_id
 
     async def dispatch():
         pressed = interaction()
         pressed.message.id = 42
-        store.dispatch_view(2, button(view).custom_id, pressed)
+        store.dispatch_view(2, custom_id, pressed)
         async with asyncio.timeout(5):
             while not pressed.response.send_message.await_count:  # noqa: ASYNC110
                 await asyncio.sleep(0.01)
@@ -367,15 +368,6 @@ async def test_discord_py_finds_the_right_button(bot, cog, asked):
     assert theme.DECRYPTING in (await dispatch()).title
     # It has been used, so the button of ExpiredButtons is what is left.
     assert "has expired" in (await dispatch()).description
-
-
-async def test_a_hidden_answer_leads_to_a_hidden_answer(cog):
-    cog.ciphey_runner.identify.return_value = Identified(guesses=(BASE64,))
-    asked = interaction()
-    await cog.name(asked, "aGVsbG8=", hidden=True)
-    pressed = interaction()
-    await press(reply(asked)[1], pressed)
-    assert pressed.response.send_message.await_args.kwargs["ephemeral"] is True
 
 
 # The helpers

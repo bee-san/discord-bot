@@ -20,7 +20,18 @@ The UHB provides infosec tools, all in one place available to everyone.
 | `/revshells name` | Finds a reverse shell | |
 | `/help` | Lists the commands | |
 
-Paste something into `/ciphey`, `/crack` or `/identify`, and it works out what that is. If another command is the next step, the answer has a button for it: `/ciphey` offers **Crack** for a hash, and `/crack` and `/identify` offer **Decode** for encoded text. Only the person who asked can press it, for 10 minutes. `/ciphey` also finds and decodes the encoded parts of a longer text, and `/crack` finds the hash in a line such as `admin:5f4dcc3b5aa765d61d8327deb882cf99`.
+Paste something into `/ciphey`, `/crack` or `/identify`, and it works out what that is. If another command is the next step, the answer has a button for it: **Crack** for a hash, and **Decode** for encoded text. Only the person who asked can press it, for 10 minutes. `/ciphey` also finds and decodes the encoded parts of a longer text, and `/crack` finds the hash in a line such as `admin:5f4dcc3b5aa765d61d8327deb882cf99`.
+
+## Decode a message
+
+Right-click a message, or long-press it on a phone, and open **Apps**. There is nothing to copy:
+
+- **Decode with Ciphey** decodes the part of the message that needs it: a code block, or else what doesn't look like plain words, or else the whole text. If there are several such parts, you choose one from a list.
+- **What is this?** names the hashes, keys, addresses and IDs in the message, with the **Crack** and **Decode** buttons for what comes next.
+
+Only you see the answer. **Share** posts it in the channel with a link to the message. You need the permission to send messages there, and in a server that hasn't installed the bot also the permission Use External Apps.
+
+The menus read the text of a message, its embeds and what it forwards. They don't open attached files. Discord sends the message along when you use a menu, so the bot can't read any other messages.
 
 ## What it looks like
 
@@ -35,6 +46,10 @@ A hash can't be decoded, so the answer to one has a button that looks it up:
 Errors say what to do next:
 
 ![SIGNAL LOST: the hash is not in the database of Weakpass](docs/error.png)
+
+**What is this?** finds what is in a message:
+
+![What is this? names an MD5 hash and a Base64 text in a message, with the buttons Crack, Decode and Share](docs/message.png)
 
 `/help` lists every command by category:
 
@@ -62,6 +77,10 @@ docker build -t uhb .
 docker run --rm --env-file .env uhb
 ```
 
+### Let people install it
+
+A server can install the bot, and so can a person, who then has the commands and the menus in every server and direct message. For the second one, open the bot in the [developer portal](https://discord.com/developers/applications), go to **Installation**, turn on **User Install** next to **Guild Install** under **Installation Contexts**, and give both the scope `applications.commands` under **Default Install Settings** (**Guild Install** also needs `bot`). Then restart the bot. While **User Install** is off, the bot says so in its log, and its commands only work in servers that have installed it.
+
 ## Settings
 
 Every setting is read once at start by `uhb/config.py`. The order is: the environment, then `.env`, then the defaults in `config.toml`. An empty value counts as not set. `UHB_ENV_FILE` points at another `.env` file if you keep it somewhere else.
@@ -69,7 +88,7 @@ Every setting is read once at start by `uhb/config.py`. The order is: the enviro
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `DISCORD_TOKEN` | none | The bot token. Required. Copy it from the Discord developer portal without a `Bot ` prefix. |
-| `UHB_HIDDEN_REPLIES` | `false` | `true`: only the person who used a command sees the answer |
+| `UHB_HIDDEN_REPLIES` | `false` | `true`: only the person who used a command sees the answer. The answers of the message menus are always hidden |
 | `UHB_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` |
 | `UHB_LOG_FILE` | none | Also write the log to this file, rotated when it reaches `UHB_LOG_MAX_BYTES` |
 | `UHB_LOG_MAX_BYTES` | `5242880` | Size at which the log file is rotated, in bytes |
@@ -78,8 +97,8 @@ Every setting is read once at start by `uhb/config.py`. The order is: the enviro
 | `UHB_HTTP_TIMEOUT` | `10` | Seconds to wait for an answer from GTFOBins, LOLBAS, tldr-pages and Weakpass |
 | `UHB_HTTP_MAX_BYTES` | `5242880` | Largest answer to accept from those sites, in bytes |
 | `UHB_CIPHEY_TIMEOUT` | `10` | Whole seconds `/ciphey` may search before it gives up |
-| `UHB_CIPHEY_MAX_PARALLEL` | `2` | How many texts Ciphey may work on at once, for `/ciphey`, `/crack` and `/identify`. Each can use two cores and up to 1 GB of memory |
-| `UHB_COOLDOWN_SECONDS` | `30` | The time in which a user can use `/ciphey` 3 times, and `/crack` and `/identify` 5 times each, in seconds. The buttons count too |
+| `UHB_CIPHEY_MAX_PARALLEL` | `2` | How many texts Ciphey may work on at once, for `/ciphey`, `/crack`, `/identify` and the message menus. Each can use two cores and up to 1 GB of memory |
+| `UHB_COOLDOWN_SECONDS` | `30` | The time in which a user can use `/ciphey` 3 times, and `/crack` and `/identify` 5 times each, in seconds. The buttons and the message menus count too |
 | `SHODAN_API_KEY` | none | Not used yet |
 | `UHB_ENV_FILE` | `.env` | Path of the `.env` file to read instead of the one next to `config.toml` |
 
@@ -105,7 +124,9 @@ The bot checks the settings before it connects. A missing token, a token that do
 
 `uhb/services/` has what the commands do, without any Discord code. `cogs/` connects it to slash commands. `/help` reads the registered commands, so a new one appears by itself, under the name of its cog. Raise `UserError` for anything the user should read. The error handler shows it, and logs everything else as a bug.
 
-What people type is read by `uhb/services/worker.py`, in a process of its own that can be killed and has a limit on its memory. `uhb/services/next_step.py` decides which button an answer gets, `uhb/buttons.py` has the button, and `uhb/answers.py` has the texts. To decode, crack or identify a text from somewhere else, such as a menu, call `decode()`, `crack_hash()` or `name()` of the `Crypto` cog, and count the use with its cooldown first.
+What people type is read by `uhb/services/worker.py`, in a process of its own that can be killed and has a limit on its memory. `uhb/services/next_step.py` decides which buttons an answer gets, `uhb/buttons.py` has the buttons, and `uhb/answers.py` has the texts. The menus of a message are in `cogs/cryptography.py` next to the commands: `uhb/messages.py` reads the message, and `uhb/services/message_text.py` picks the part worth decoding.
+
+Every command works in servers and in direct messages, for servers and for people who installed the bot. A command that needs a server has to say so with both `@app_commands.allowed_installs(guilds=True, users=False)` and `@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)`. `@app_commands.guild_only()` alone isn't enough.
 
 `uhb/theme.py` has the colours, the status lines and the embeds. A command calls `start()`, `result()` and `finish()` from `uhb/replies.py`, and everything it shows gets the same look.
 

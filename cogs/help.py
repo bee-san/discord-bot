@@ -15,7 +15,7 @@ MENUS = {
 
 def _describe(command: app_commands.Command | app_commands.ContextMenu) -> str:
     if isinstance(command, app_commands.ContextMenu):
-        return f"`{command.name}`: right-click {MENUS[command.type]} and open Apps"
+        return f"`{command.name}`: right-click or long-press {MENUS[command.type]} and open Apps"
     usage = [command.qualified_name]
     usage += [option.display_name for option in command.parameters if option.required]
     return f"`/{' '.join(usage)}`: {command.description}"
