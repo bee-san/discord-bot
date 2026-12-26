@@ -2,23 +2,31 @@
 
 ![Ultimate Hacking Bot](assets/banner.png)
 
-[![Discord](https://img.shields.io/discord/754001738184392704?logo=discord&label=Discord)](https://discord.skerritt.blog)
+[![Discord](https://img.shields.io/discord/754001738184392704?logo=discord&label=Discord)](https://discord.gg/zYTM3rZM4T)
 [![CI](https://github.com/bee-san/discord-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/bee-san/discord-bot/actions/workflows/ci.yml)
 
-The UHB provides infosec tools, all in one place available to everyone.
+A Discord bot for CTF players and anybody who works in security. Paste a scrambled text, a hash or a token, and the bot works out what it is and solves it. You need not know how it was made.
 
-| Command | What it does | Source |
+**[Add it to a server](https://discord.com/oauth2/authorize?client_id=1047524231400923206&integration_type=0&permissions=274878024704&scope=bot+applications.commands)** · [Website](https://bee-san.github.io/discord-bot/) · [Terms of Service](https://bee-san.github.io/discord-bot/terms.html) · [Privacy Policy](https://bee-san.github.io/discord-bot/privacy.html)
+
+## Commands
+
+| Command | What it does | Example |
 | --- | --- | --- |
-| `/ciphey text` | Decodes or decrypts text without knowing how. `crib` is optional: a word that must be in the answer | [Ciphey](https://github.com/bee-san/Ciphey) |
-| `/crack hash` | Looks up MD5, NTLM, SHA-1 and SHA-256 hashes | [Weakpass](https://weakpass.com) |
-| `/identify text` | Says what a hash or other text could be | [Ciphey](https://github.com/bee-san/Ciphey), [Name-That-Hash](https://github.com/bee-san/Name-That-Hash), [pyWhat](https://github.com/bee-san/pyWhat) |
-| `/encode format text` | Writes text in Base64, hex, ROT13 or Morse code | |
-| `/hash text` | Hashes text with MD5, SHA-1, SHA-256 and SHA-512 | |
-| `/jwt token` | Shows the header and the payload of a JSON Web Token. It doesn't check the signature | |
-| `/binaries name` | Shows ways to abuse a binary | [GTFOBins](https://gtfobins.org), [LOLBAS](https://lolbas-project.github.io) |
-| `/tldr command` | Shows short examples for a command line tool | [tldr-pages](https://github.com/tldr-pages/tldr) |
-| `/revshells name` | Finds a reverse shell | |
-| `/help` | Lists the commands | |
+| `/ciphey` | Decode or decrypt text without knowing how. `crib` is optional: a word that must be in the answer | `/ciphey text:aGVsbG8gdGhlcmUgZnJpZW5k` |
+| `/crack` | Look up the password behind a hash in [Weakpass](https://weakpass.com): MD5, NTLM, SHA-1 or SHA-256 | `/crack hash:5f4dcc3b5aa765d61d8327deb882cf99` |
+| `/identify` | Find out what a hash or other text could be, such as a key, an address or an ID | `/identify text:2001:db8::1` |
+| `/encode` | Write text in Base64, hex, ROT13 or Morse code | `/encode format:Morse text:hello` |
+| `/hash` | Hash text with MD5, SHA-1, SHA-256 and SHA-512 | `/hash text:hello` |
+| `/jwt` | Read a JSON Web Token without its key. The signature isn't checked | `/jwt token:eyJhbGciOiJub25lIn0.eyJzdWIiOiJiZWUifQ.` |
+| `/binaries` | Ways to abuse a binary (GTFOBins and LOLBAS) | `/binaries name:vim` |
+| `/tldr` | Short examples for a command line tool, from [tldr-pages](https://github.com/tldr-pages/tldr) | `/tldr command:tar` |
+| `/revshells` | Find a reverse shell | `/revshells name:bash` |
+| `/help` | Show what this bot can do | `/help` |
+| `Decode with Ciphey` | Decode the part of a message that needs it | Right-click a message, then Apps |
+| `What is this?` | Name the hashes, keys, addresses and IDs in a message | Right-click a message, then Apps |
+
+[Ciphey](https://github.com/bee-san/Ciphey) decodes. [Name-That-Hash](https://github.com/bee-san/Name-That-Hash) and [pyWhat](https://github.com/bee-san/pyWhat) help it to identify. The lists of binaries are from [GTFOBins](https://gtfobins.org) and [LOLBAS](https://lolbas-project.github.io).
 
 Paste something into `/ciphey`, `/crack` or `/identify`, and it works out what that is. If another command is the next step, the answer has a button for it: **Crack** for a hash, and **Decode** for encoded text. Only the person who asked can press it, for 10 minutes. `/ciphey` also finds and decodes the encoded parts of a longer text, and `/crack` finds the hash in a line such as `admin:5f4dcc3b5aa765d61d8327deb882cf99`.
 
@@ -74,7 +82,7 @@ These pictures are drawn from the bot's real answers and are not screenshots of 
 
 You need Python 3.11 or newer on Linux (x86-64 or ARM64) or an Apple silicon Mac, and a bot token from the [Discord developer portal](https://discord.com/developers/applications).
 
-The commands without a slash need the **Message Content Intent**: turn it on in the portal under **Bot**. Without it, the bot says so in its log, and everything else works. In a server, the bot needs the permissions View Channels, Send Messages (and Send Messages in Threads) and Embed Links. Read Message History lets it answer as a reply, and Attach Files lets it send answers that are too long for a message.
+The commands without a slash need the **Message Content Intent**: turn it on in the portal under **Bot**. Without it, the bot says so in its log, and everything else works. The bot needs neither of the other two privileged intents, so turn those off if they are still on for an old version. In a server, the bot needs the permissions View Channels, Send Messages (and Send Messages in Threads) and Embed Links. Read Message History lets it answer as a reply, and Attach Files lets it send answers that are too long for a message.
 
 ```sh
 python3 -m venv .venv
@@ -106,7 +114,7 @@ Settings of one machine go in `deploy/local.sh`, which git ignores. The top of `
 
 ### Let people install it
 
-A server can install the bot, and so can a person, who then has the commands and the menus in every server and direct message. For the second one, open the bot in the [developer portal](https://discord.com/developers/applications), go to **Installation**, turn on **User Install** next to **Guild Install** under **Installation Contexts**, and give both the scope `applications.commands` under **Default Install Settings** (**Guild Install** also needs `bot`). Then restart the bot. While **User Install** is off, the bot says so in its log, and its commands only work in servers that have installed it.
+A server can install the bot, and so can a person, who then has the commands and the menus in every server and direct message. For the second one, open the bot in the [developer portal](https://discord.com/developers/applications), go to **Installation**, turn on **User Install** next to **Guild Install** under **Installation Contexts**, and give both the scope `applications.commands` under **Default Install Settings** (**Guild Install** also needs `bot`, and the permissions named under [Run it](#run-it)). Then restart the bot. While **User Install** is off, the bot says so in its log, and its commands only work in servers that have installed it.
 
 ## Settings
 
@@ -149,13 +157,19 @@ The bot checks the settings before it connects. A missing token, a token that do
 .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/pytest
 ```
 
-`uhb/services/` has what the commands do, without any Discord code. `cogs/` connects it to slash commands. `/help` reads the registered commands, so a new one appears by itself, under the name of its cog. Raise `UserError` for anything the user should read. The error handler shows it, and logs everything else as a bug.
+The dependencies are locked with their hashes. After a change, run the commands at the top of `requirements.in`.
+
+The bot registers its commands with Discord at each start, so there is no command for that. Set `UHB_GUILD_ID` to try a new one in one server only.
+
+`uhb/services/` has what the commands do, without any Discord code. `cogs/` connects it to slash commands. `/help` reads the registered commands, so a new one appears by itself, under the name of its cog. Raise `UserError` for anything the user should read. The error handler shows it, and logs everything else as a bug. Nothing may block the event loop: use `uhb/http.py` for requests, and a thread or a process for slow work. Ruff's `ASYNC` rules catch the common mistakes.
 
 What people type is read by `uhb/services/worker.py`, in a process of its own that can be killed and has a limit on its memory. `uhb/services/next_step.py` decides which buttons an answer gets, `uhb/buttons.py` has the buttons, and `uhb/answers.py` has the texts. The menus of a message are in `cogs/cryptography.py` next to the commands: `uhb/messages.py` reads the message, and `uhb/services/message_text.py` picks the part worth decoding. `uhb/typed.py` has the commands without a slash. A `TypedRequest` stands in for the interaction there, so they share the code of the slash commands.
 
 Every command works in servers and in direct messages, for servers and for people who installed the bot. A command that needs a server has to say so with both `@app_commands.allowed_installs(guilds=True, users=False)` and `@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)`. `@app_commands.guild_only()` alone isn't enough.
 
 `uhb/theme.py` has the colours, the status lines and the embeds. A command calls `start()`, `result()` and `finish()` from `uhb/replies.py`, and everything it shows gets the same look.
+
+`docs/` is the website. `.github/workflows/pages.yml` publishes it after each change on `main`, with the icon and the banner of `assets/` next to the pages. A test compares the commands on it and in this file with the real ones, and the permissions in the install links with those that the code uses. If the bot starts to log, keep or send something else, change `docs/privacy.html` in the same pull request.
 
 `assets/` has the app icon and the banner for the Discord developer portal, each as an SVG source and a PNG. To draw the pictures in this file again after a change to the look, run `.venv/bin/python docs/pictures.py CHROMIUM`, where `CHROMIUM` is the path of a Chromium or Chrome browser.
 
@@ -173,4 +187,4 @@ Until December 2026, this repository had a bot written in Rust, with `$ares`, `$
 
 ## Licence
 
-[GPL-3.0](LICENSE)
+[GPL-3.0](LICENSE). The website's font is Fredoka, under the [SIL Open Font License](docs/fredoka-OFL.txt).

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Privacy Policy – Ultimate Hacking Bot</title>
+  <meta name="description" content="What the Ultimate Hacking Bot gets from Discord, how long it keeps it, and who else gets it.">
+  <meta name="theme-color" content="#4a30d9">
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="text bar">
+      <a class="home" href="./">Ultimate Hacking Bot</a>
+      <nav class="links" aria-label="Pages">
+        <a href="./#commands">Commands</a>
+        <a href="terms.html">Terms</a>
+        <a href="privacy.html" aria-current="page">Privacy</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="text">
+    <h1>Privacy Policy</h1>
+    <p class="date">In effect since 26 December 2026</p>
+    <p class="lede">The bot has no database. It receives the messages in the channels it can see, but only reads those that are meant for it. It answers them and doesn’t store them. Its log of failed commands holds Discord IDs for a limited time.</p>
+    <p>This policy is about the Ultimate Hacking Bot on Discord that Autumn (<a href="https://github.com/bee-san">bee-san</a> on GitHub) runs, and she is responsible for the data. The bot is free software, so other people can run copies of it. This policy doesn’t cover those.</p>
+
+    <h2>What the Bot Gets</h2>
+    <p>Discord sends the bot:</p>
+    <ul>
+      <li><strong>What you enter</strong> in one of its slash commands.</li>
+      <li><strong>One message</strong>, if you open the bot’s menu on it: its text, its embeds and what it forwards. Somebody else may have written that message. The bot doesn’t open attached files.</li>
+      <li><strong>Messages</strong>, for the commands without a slash. You can write <code>$ciphey</code>, <code>$ares</code> or <code>$what</code> with a text after it, or reply to a message with one of them. For this, Discord sends the bot every message in the channels it can see, and every direct message to it. The bot only reads the ones that start with <code>$ciphey</code>, <code>$ares</code> or <code>$what</code>, and the message that such a one replies to. It drops all others at once. It stores no messages and writes none to its log.</li>
+      <li><strong>Who and where you are on Discord</strong>, with every command, menu, button and message: your user ID, your names and other public details of your account, your roles, the server and the channel.</li>
+      <li><strong>The servers it is in</strong>, with their names, channels and roles.</li>
+    </ul>
+    <p>The bot doesn’t ask Discord for lists of members, or for older messages.</p>
+    <p>It uses this only to answer, to limit how often one person can use it, to let only the person who asked press the buttons, and to find faults. If you share an answer, it carries your display name.</p>
+
+    <h2>How Long It Keeps It</h2>
+    <table>
+      <thead>
+        <tr><th scope="col">What</th><th scope="col">Where and How Long</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Your text and the answer</th>
+          <td>In memory until the answer is there. If the answer has buttons or a menu, for up to 10 minutes after it, so that they work.</td>
+        </tr>
+        <tr>
+          <th scope="row">Messages that aren’t for the bot</th>
+          <td>Not kept. The bot looks at how a message starts, and drops it.</td>
+        </tr>
+        <tr>
+          <th scope="row">Your user ID, to limit use</th>
+          <td>In memory for about 30 seconds, and then until somebody uses the same kind of command again.</td>
+        </tr>
+        <tr>
+          <th scope="row">Hashes that were looked up, and their passwords</th>
+          <td>In memory until the bot restarts or 1,000 newer ones have taken their place, so that the same hash isn’t looked up again and again. The bot doesn’t keep who asked.</td>
+        </tr>
+        <tr>
+          <th scope="row">The list of servers</th>
+          <td>In memory while the bot runs.</td>
+        </tr>
+        <tr>
+          <th scope="row">The log</th>
+          <td>On the bot’s server. The log has a fixed size, and new lines push out the oldest ones. That takes about a week at the moment, but there is no fixed number of days.</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>The log gets a line when a command, menu or button fails: for example when a name isn’t in a list, or when you have to wait. That line has the time, the name of the command, your user ID, the server’s ID and the kind of problem. A command that works leaves no line.</p>
+    <p>The bot doesn’t log what you enter. There is one exception that can’t be ruled out: if a fault in the bot itself stops a slash command, a menu or a button, the log gets a technical report, and that can repeat a part of your text. For a command without a slash, the report leaves such text out.</p>
+
+    <h2>Who Else Gets It</h2>
+    <ul>
+      <li><strong>Discord</strong> carries everything between you and the bot. Most answers are messages that everybody in the channel can see, and they stay there until somebody deletes them. The answers of the message menus are only for you, unless you share them. See <a href="https://discord.com/privacy">Discord’s privacy policy</a>.</li>
+      <li><strong><a href="https://weakpass.com">Weakpass</a></strong>, a public database of cracked hashes, gets the hash when you use <code>/crack</code> or press Crack. It gets nothing else from your text. Anything with the length and the digits of an MD5, NTLM, SHA-1 or SHA-256 hash counts as one.</li>
+      <li><strong>GitHub</strong> gets the name of the tool when you use <code>/tldr</code>, because the examples are at raw.githubusercontent.com. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>.</li>
+      <li><strong>The hosting company</strong> of the bot’s server, which is in the European Union, stores the log for the bot.</li>
+    </ul>
+    <p>Weakpass and GitHub see a request from the bot’s server. They don’t get your user ID, your name or your address.</p>
+    <p>For <code>/binaries</code>, the bot downloads the whole lists of gtfobins.org and lolbas-project.github.io about once a day, and searches them itself. Every other command, Ciphey included, runs on the bot’s server alone.</p>
+    <p>Nothing is sold, used for advertising or used to train AI.</p>
+
+    <h2>What Not to Enter</h2>
+    <p>Don’t enter passwords or keys that are in use, or private data about other people. Other people in the channel may see the answer, and Weakpass may see the hash.</p>
+
+    <h2>Your Rights</h2>
+    <p>You can ask what the log holds about your user ID, ask for it to be deleted, or object to it. The reason for keeping it is a legitimate interest: to find faults and misuse. The bot receives messages for the same kind of reason: to answer the commands without a slash. If you’re not happy with the answer, you can complain to the data protection authority where you live.</p>
+    <p>If you don’t want the bot to receive the messages of a channel, ask an admin of the server to take away its permission to view that channel.</p>
+    <p>To delete an answer in a channel, ask a moderator of that server. To stop using the bot, remove it from your server or your account.</p>
+    <p>The bot is for people who are old enough to use Discord: at least 13, and older in some countries.</p>
+
+    <h2>This Website</h2>
+    <p>These pages set no cookies and load nothing from other sites. GitHub hosts them and may log your IP address.</p>
+
+    <h2>Changes and Contact</h2>
+    <p>If the bot starts to handle data in another way, this page changes with it. <a href="https://github.com/bee-san/discord-bot/commits/main/docs/privacy.html">Every earlier version</a> is on GitHub.</p>
+    <p>Ask on the <a href="https://discord.gg/zYTM3rZM4T">Discord server</a>, or <a href="https://github.com/bee-san/discord-bot/issues">open an issue</a>. Both are public, so leave private details out and ask for a private message instead.</p>
+  </main>
+
+  <footer>
+    <div class="text">
+      <nav class="links" aria-label="More">
+        <a href="./">Start Page</a>
+        <a href="terms.html">Terms of Service</a>
+        <a href="https://github.com/bee-san/discord-bot">Source Code</a>
+      </nav>
+      Not made or endorsed by Discord.
+    </div>
+  </footer>
+</body>
+</html>
