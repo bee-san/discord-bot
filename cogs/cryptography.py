@@ -236,16 +236,21 @@ class Cryptography(commands.Cog, name="Crypto"):
         solved = answer.status == "decoded" or any(part.path for part in answer.parts)
         if solved:
             reply = answers.decoded(answer)
+            if answer.is_hash:
+                step = step_after_decoding(answer.plaintext, ())
         elif answer.status == "plain":
             step = step_after_decoding(text, ())
             reply = answers.readable(answer, crib, step)
         else:
             step = step_after_decoding(text, answer.guesses)
-            if answer.hashes:
+            if answer.inside:
+                reply = answers.partly_decoded(answer, crib, step)
+            elif answer.hashes:
                 tried = "Ciphey tried common passwords, and none of them fits."
                 reply = answers.is_hash(answer.hashes, tried, step)
             else:
                 reply = answers.not_decoded(answer, crib, step)
+            answers.add_matches(reply, answer.matches)
         # An answer about some parts of a text shows them already.
         if link and not (solved and answer.parts):
             answers.add_text(reply, text)

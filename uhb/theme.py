@@ -25,6 +25,9 @@ FOOTER = f"UHB // ULTIMATE HACKING BOT · v{__version__}"
 # note about an attachment.
 MAX_TITLE = 256
 MAX_TEXT = 3900
+# All parts of an embed together can have 6000 characters. This leaves room for the
+# possible answers below a text.
+MAX_UNSURE = 1500
 MAX_FIELD = 1000
 
 _BANNER = r"""

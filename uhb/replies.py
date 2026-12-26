@@ -53,21 +53,27 @@ def result(
     url: str | None = None,
     source: str | None = None,
     filename: str = "result.txt",
+    sure: bool = True,
 ) -> dict[str, Any]:
     """Build one result for finish(). Buttons go into its "view".
 
-    A text that is too long for an embed is cut, with the whole text attached.
+    A text that is too long for an embed is cut, with the whole text attached. If it
+    isn't `sure` that this is the answer, it doesn't look like one.
     """
+    limit = theme.MAX_TEXT if sure else theme.MAX_UNSURE
     if code:
-        cut = len(theme.escape_code(text)) > theme.MAX_TEXT
-        description = theme.code_block(text)
+        cut = len(theme.escape_code(text)) > limit
+        description = theme.code_block(text, limit=limit)
     else:
-        cut = len(text) > theme.MAX_TEXT
-        description = text[: theme.MAX_TEXT]
+        cut = len(text) > limit
+        description = text[:limit]
     if cut:
         description += f"\nThe full text is in {filename}."
 
-    embed = theme.answer(title, description, source=source)
+    if sure:
+        embed = theme.answer(title, description, source=source)
+    else:
+        embed = theme.hint(title, description)
     embed.url = url
     reply: dict[str, Any] = {"embed": embed}
     if cut:

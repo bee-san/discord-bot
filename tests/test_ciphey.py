@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import os
 import stat
 
@@ -7,11 +8,17 @@ import pytest
 from uhb.config import load_config
 from uhb.errors import UserError
 from uhb.services import ciphey
-from uhb.services.ciphey import Ciphey, Part, read_answer
+from uhb.services.ciphey import Ciphey, Part, Reading, read_answer
 
 CHAIN = "NTA3NjYzNzU3MjZjMjA3NjY2MjA2OTcyNjU2YzIwNzM2ZTY2Njc="
 MD5 = "5f4dcc3b5aa765d61d8327deb882cf99"
 UNKNOWN_MD5 = "a01197800b5fbb9b92c87c07afe9e498"
+# 64 random capital letters and digits in Base64
+NOISE = "J7KMX4SF0K70T9RBMK2LOLC4OKDIHUL4M9C03WYENPXAWZR0H9XC9TGS86VSWI00"
+# Random letters
+LETTERS = (
+    "DOANHWGVSNGHNKMRQYNAPVRXXSZIHYWOOTEJWXOKUYVLXRCDNMQPLFJGRXQTHBZZVJHPSHKWWHKXLPOJ"
+)
 
 
 def step(decoder, key=None):
@@ -35,6 +42,28 @@ def test_the_path_names_the_keys():
         "JWT",
         "MD5 hash of a common password",
     )
+
+
+def test_what_was_found_without_a_plaintext():
+    lost = "lost characters put back: * at 12"
+    miss = {"text": "xxthexx", "path": [step("caesar", "8")], "score": 0.0}
+    answer = read_answer(
+        {
+            "status": "not_found",
+            "guesses": [],
+            "outer_layers": {
+                # These steps have no key instead of None.
+                "path": [{"decoder": "Reverse"}, step("Base85", lost)],
+                "text": "SO1JF8",
+                "truncated": True,
+            },
+            # The bot doesn't show the ones that no crib matches.
+            "near_misses": [{**miss, "matches_crib": True}, miss],
+        },
+        1,
+    )
+    assert answer.inside == Reading("SO1JF8…", ("Reverse", f"Base85 ({lost})"))
+    assert answer.matches == (Reading("xxthexx", ("Caesar (key 8)",)),)
 
 
 # These run the real Ciphey, Name-That-Hash and pyWhat.
@@ -77,10 +106,37 @@ async def test_an_unknown_hash(runner):
     assert answer.guesses[0].kind == "hash"
 
 
+async def test_an_unknown_hash_behind_an_encoding(runner):
+    answer = await runner.decode(base64.b64encode(UNKNOWN_MD5.encode()).decode())
+    assert (answer.status, answer.plaintext) == ("decoded", UNKNOWN_MD5)
+    assert answer.is_hash
+
+
 async def test_a_crib_decides_what_the_answer_is(runner):
     # These are characters with a meaning in a regex, and the capitals differ.
     decoded = await runner.decode("synt{jung? n+o}", "FLAG{what? a+b}")
     assert decoded.plaintext == "flag{what? a+b}"
+
+
+async def test_a_crib_in_noise_is_no_answer(runner):
+    answer = await runner.decode(LETTERS, "the")
+    assert answer.status != "decoded"
+    assert all("the" in match.text.lower() for match in answer.matches)
+    assert answer.matches
+
+
+async def test_the_layers_around_noise(runner):
+    answer = await runner.decode(base64.b64encode(NOISE.encode()).decode())
+    assert answer.status != "decoded"
+    assert answer.inside == Reading(NOISE, ("Base64",))
+
+
+async def test_an_answer_that_only_the_crib_speaks_for(runner):
+    # ROT13 of Finnish, which Ciphey can't read
+    text = "Gncnnzzr uhbzraan inaunffn fngnznffn xryyb xnuqrxfna."
+    answer = await runner.decode(text, "satama")
+    assert answer.plaintext.startswith("Tapaamme huomenna")
+    assert answer.only_crib
 
 
 async def test_identify_a_hash(runner):

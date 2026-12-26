@@ -35,6 +35,8 @@ Discord calls the bot `hacking-bot`. To host one yourself, see [Run it](#run-it)
 
 Paste something into `/ciphey`, `/crack` or `/identify`, and it works out what that is. If another command is the next step, the answer has a button for it: **Crack** for a hash, and **Decode** for encoded text. Only the person who asked can press it, for 10 minutes. `/ciphey` also finds and decodes the encoded parts of a longer text, and `/crack` finds the hash in a line such as `admin:5f4dcc3b5aa765d61d8327deb882cf99`.
 
+If Ciphey can take the outer layers off a text but can't read what is inside, the answer is **Partly decoded**: it names the layers and shows what is left. A `crib` of a few letters is in many texts by chance. A text that only the `crib` speaks for is shown as a **Possible answer**, for you to judge.
+
 ## Without a slash
 
 Type a command as a message, and the bot replies to it. This works in servers where the bot is a member and in direct messages to it, but not in other places where you use it from your account. Everybody in the channel sees the answer:
