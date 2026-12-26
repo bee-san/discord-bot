@@ -2,7 +2,7 @@
 
 ![Ultimate Hacking Bot](assets/banner.png)
 
-[![Discord](https://img.shields.io/discord/754001738184392704?logo=discord&label=Discord)](https://discord.gg/zYTM3rZM4T)
+[![Discord](https://img.shields.io/discord/754001738184392704?logo=discord&label=Discord)](https://characterdictionary.tokyo/discord)
 [![CI](https://github.com/bee-san/discord-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/bee-san/discord-bot/actions/workflows/ci.yml)
 
 A Discord bot for CTF players and anybody who works in security. Paste a scrambled text, a hash or a token, and the bot works out what it is and solves it. You need not know how it was made.
