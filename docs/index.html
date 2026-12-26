@@ -3,59 +3,120 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
-  <title>Ultimate Hacking Bot for Discord</title>
-  <meta name="description" content="A Discord bot that works out what a text, a hash or a token is, and solves it.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Ciphey Bot for Discord – Ultimate Hacking Bot</title>
+  <meta name="description" content="Paste a scrambled text into Discord, and Ciphey decodes it. Add the free bot to your own account or to a server.">
   <meta name="theme-color" content="#4a30d9">
-  <meta property="og:title" content="Ultimate Hacking Bot for Discord">
-  <meta property="og:description" content="A Discord bot that works out what a text, a hash or a token is, and solves it.">
+  <link rel="canonical" href="https://bee-san.github.io/discord-bot/">
+  <meta property="og:site_name" content="Ultimate Hacking Bot">
+  <meta property="og:title" content="Ciphey Bot for Discord">
+  <meta property="og:description" content="Paste a scrambled text into Discord, and Ciphey decodes it. Add the free bot to your own account or to a server.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://bee-san.github.io/discord-bot/">
-  <meta property="og:image" content="https://bee-san.github.io/discord-bot/banner.png">
-  <meta property="og:image:alt" content="Ultimate Hacking Bot: a winking yellow padlock robot turns aGkh into hi!">
+  <meta property="og:image" content="https://bee-san.github.io/discord-bot/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Ciphey Bot for Discord: a winking yellow padlock robot next to a Base64 text and its answer, hello there friend">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="icon.svg">
+  <link rel="preload" href="fredoka.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <script src="copy.js" defer></script>
 </head>
 <body>
-  <header class="top hero">
+  <a class="skip" href="#main">Skip to the Content</a>
+  <header class="top">
     <div class="wide bar">
-      <a class="home" href="./">UHB</a>
+      <a class="home" href="./">Ultimate Hacking Bot</a>
       <nav class="links" aria-label="Pages">
         <a href="#commands">Commands</a>
-        <a href="terms.html">Terms</a>
-        <a href="privacy.html">Privacy</a>
+        <a href="#questions">Questions</a>
+        <a href="https://github.com/bee-san/discord-bot">Source Code</a>
       </nav>
-    </div>
-    <div class="wide pitch">
-      <div>
-        <h1>Ultimate Hacking Bot</h1>
-        <p>Paste a scrambled text, a hash or a token into Discord. The bot works out what it is and solves it.</p>
-        <div class="buttons">
-          <a class="button" href="https://discord.com/oauth2/authorize?client_id=1047524231400923206&amp;integration_type=0&amp;permissions=274878024704&amp;scope=bot+applications.commands"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M10 3v14M3 10h14"/></svg>Add to Discord</a>
-          <a class="button second" href="https://github.com/bee-san/discord-bot"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M6 5l-5 5 5 5M14 5l5 5-5 5"/></svg>View Source Code</a>
-        </div>
-      </div>
-      <img src="lockbot.svg" width="976" height="922" alt="The bot’s mascot: a yellow padlock robot that winks and waves, with its shackle open">
     </div>
   </header>
 
-  <main class="wide">
-    <section>
-      <h2>One Paste, However Many Layers</h2>
-      <p>This text was encoded twice. <code>/ciphey</code> got the outer box and nothing else, found the way in by itself and showed it in the answer. That took 0.1 seconds.</p>
-      <div class="layer hex">
-        <p><b>Hexadecimal</b><br><code>5958523059574e724948526f5a534277624746755a585167595851675a474633626977675957356b49474a796157356e49484e7559574e7263773d3d</code></p>
-        <div class="layer base64">
-          <p><b>Base64</b><br><code>YXR0YWNrIHRoZSBwbGFuZXQgYXQgZGF3biwgYW5kIGJyaW5nIHNuYWNrcw==</code></p>
-          <p class="layer plain">attack the planet at dawn, and bring snacks</p>
+  <main id="main">
+    <div class="top hero">
+      <div class="wide pitch">
+        <div>
+          <h1>Ciphey Bot for&nbsp;Discord</h1>
+          <p>Paste a scrambled text. <a href="https://github.com/bee-san/Ciphey">Ciphey</a> finds out how it was encoded or encrypted, and decodes it. The bot also looks up the passwords behind hashes.</p>
         </div>
+        <img src="lockbot.svg" width="976" height="922" alt="The bot’s mascot: a yellow padlock robot that winks and waves, with its shackle open">
       </div>
-      <p><a href="https://github.com/bee-san/Ciphey">Ciphey</a> does the search. If a text turns out to be a hash, the answer has a button that looks up its password.</p>
+      <div class="wide">
+      <div class="ways">
+        <section class="way account">
+          <h2>For You</h2>
+          <p>Use it in any server, direct message or group chat, also where the bot isn’t a member.</p>
+          <a class="button" href="https://discord.com/oauth2/authorize?client_id=1047524231400923206&amp;integration_type=1&amp;scope=applications.commands"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 1.5c-4 0-7 2.2-7 5.2V18h14v-1.3c0-3-3-5.2-7-5.2z"/></svg>Add to Your Account</a>
+        </section>
+        <section class="way server">
+          <h2>For a Server</h2>
+          <p>Everybody there can use it, and <code>$ciphey</code> works as a message. You need the permission Manage Server.</p>
+          <a class="button" href="https://discord.com/oauth2/authorize?client_id=1047524231400923206&amp;integration_type=0&amp;permissions=274878024704&amp;scope=bot+applications.commands"><svg viewBox="0 0 24 20" aria-hidden="true"><path fill="currentColor" d="M8 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8.5 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 11.5c-3.7 0-6.5 2-6.5 4.7V17h13v-.8c0-2.7-2.8-4.7-6.5-4.7zm8.5 0c-.7 0-1.3.1-1.9.2 1.3 1.1 2 2.6 2 4.3v1h6v-.8c0-2.7-2.5-4.7-6.1-4.7z"/></svg>Add to a Server</a>
+        </section>
+      </div>
+      <div class="notes">
+        <p>The bot’s full name is Ultimate Hacking Bot. Discord calls it <strong>hacking-bot</strong> and shows a person in a mask. That is the right one.</p>
+        <p>With only your account, <code>$ciphey</code> and <code>$what</code> don’t work as messages in a server. If a server has turned off Use External Apps, only you see the answers there.</p>
+      </div>
+      </div>
+    </div>
+
+    <section class="wide beside">
+      <div>
+        <h2>Two Layers, One Paste</h2>
+        <p>This sentence was written in Base64, and the result in hexadecimal. <code>/ciphey</code> got only the outer layer. It found the way in by itself, and Path says what it undid.</p>
+        <p>A hash can’t be decoded. The answer to one has a button that looks up its password.</p>
+      </div>
+      <figure class="drawing">
+        <input class="pause" id="pause" type="checkbox" autocomplete="off"><label for="pause">Pause the animation</label>
+        <div class="chat">
+          <p class="used"><b>You</b> used <b>/ciphey</b></p>
+          <!-- drawn: text --><code>5958523059574e724948526f5a534277624746755a585167595851675a474633626977675957356b49474a796157356e49484e7559574e7263773d3d</code><!-- end -->
+          <div class="turns">
+            <div class="working" aria-hidden="true"><!-- drawn: working --><div class="embed amber"><div class="title">◇ DECRYPTING…</div>Ciphey is looking for a way to read this text.<div class="footer">UHB // ULTIMATE HACKING BOT · v1.0.0</div></div><!-- end --></div>
+            <div class="decoded"><!-- drawn: decoded --><div class="embed green"><div class="title">◈ Decoded</div><pre>attack the planet at dawn, and bring snacks</pre><span class="small">ACCESS GRANTED</span><div class="name">Path</div><pre>Hexadecimal → Base64</pre>Solved in 0.2 seconds.<div class="footer">UHB // ULTIMATE HACKING BOT · v1.0.0</div></div><!-- end --></div>
+          </div>
+        </div>
+        <figcaption>The bot’s real answer, drawn for this page. Not a screenshot.</figcaption>
+      </figure>
     </section>
 
-    <section id="commands">
+    <section class="wide">
+      <h2>Decode What Somebody Else Wrote</h2>
+      <p>Right-click a message, or long-press it on a phone. Open Apps and choose <b>Decode with Ciphey</b>. The bot picks out the part that needs it, so there is nothing to copy.</p>
+      <figure class="drawing">
+        <div class="steps">
+          <div class="chat">
+            <div class="said"><!-- drawn: message --><p>This was under the keyboard: ZmluZCB0aGUgcm9ib3QgYmVoaW5kIHRoZSBsb2Nr Any ideas?</p><!-- end --></div>
+            <div class="menus">
+              <ul class="menu">
+                <li>Reply</li>
+                <li>Copy Text</li>
+                <li class="chosen">Apps <span aria-hidden="true">›</span></li>
+              </ul>
+              <ul class="menu">
+                <li class="chosen">Decode with Ciphey</li>
+                <li>What is this?</li>
+              </ul>
+            </div>
+          </div>
+          <div class="chat">
+            <!-- drawn: menu --><div class="embed green"><div class="title">◈ Decoded</div><pre>find the robot behind the lock</pre><span class="small">ACCESS GRANTED</span><div class="name">Text</div><pre>ZmluZCB0aGUgcm9ib3QgYmVoaW5kIHRoZSBsb2Nr</pre><div class="name">Path</div><pre>Base64</pre>Solved in 0.1 seconds.<div class="footer">UHB // ULTIMATE HACKING BOT · v1.0.0</div></div><div class="button secondary">Share</div><!-- end -->
+            <p class="small">Only you can see this</p>
+          </div>
+        </div>
+        <figcaption>The menu and the bot’s real answer, drawn for this page. Not a screenshot.</figcaption>
+      </figure>
+      <p>Only you see the answer, until you press Share. In a server that has the bot, you can also reply to a message with <code>$ciphey</code>. Then everybody sees the answer.</p>
+    </section>
+
+    <section class="wide" id="commands">
       <h2>Commands</h2>
-      <p>Type <code>/</code> in Discord and choose one. Or write a message that starts with <code>$ciphey</code> or <code>$ares</code> for <code>/ciphey</code>, or with <code>$what</code> for <code>/identify</code>. The bot replies to it, and everybody in the channel sees the answer.</p>
+      <p>Type <code>/</code> in Discord and choose one, or copy an example.</p>
       <table class="commands">
         <thead>
           <tr><th scope="col">Command</th><th scope="col">What It Does</th><th scope="col">Example</th></tr>
@@ -123,36 +184,70 @@
           </tr>
         </tbody>
       </table>
+      <p>In a server that has the bot, and in a direct message to it, some also work without a slash. <code>$ciphey</code> and <code>$ares</code> do the same as <code>/ciphey</code>, and <code>$what</code> does the same as <code>/identify</code>.</p>
     </section>
 
-    <section class="beside">
-      <div>
-        <h2>Nothing to Copy</h2>
-        <p>Right-click a message, or long-press it on a phone, and open Apps. The bot picks out the part worth solving.</p>
-        <p>Only the person who asked sees the answer. Share posts it in the channel.</p>
-        <p>For an answer that everybody sees, reply to the message with only <code>$ciphey</code> or <code>$what</code>.</p>
+    <section class="wide" id="questions">
+      <h2>Questions</h2>
+      <div class="questions">
+        <section>
+          <h3>Is It Free?</h3>
+          <p>Yes, and there is nothing to buy. The bot and Ciphey are both free software. If you’d rather have a bot of your own, <a href="https://github.com/bee-san/discord-bot#run-it">run it yourself</a>.</p>
+        </section>
+        <section id="remove">
+          <h3>How Do I Remove It?</h3>
+          <p>From your account: open User Settings, then Authorized Apps, and choose Deauthorize next to hacking-bot.</p>
+          <p>From a server: open Server Settings, then Integrations, choose hacking-bot and remove it. You need the permission Manage Server.</p>
+        </section>
+        <section>
+          <h3>Why Doesn’t It Answer?</h3>
+          <ul>
+            <li><b>Nothing happens after <code>$ciphey</code>.</b> The bot has to be a member of the server and see the channel. Use <code>/ciphey</code> instead.</li>
+            <li><b><code>/ciphey</code> isn’t in the list.</b> Add the bot to your account or the server, then restart Discord. A server can also turn off app commands for you.</li>
+            <li><b>Nobody else sees the answer.</b> The server has turned off Use External Apps. An admin can turn it on for you, or add the bot.</li>
+            <li><b>Ciphey finds nothing.</b> Give <code>/ciphey</code> a <code>crib</code>: a word that must be in the answer.</li>
+          </ul>
+          <p>If it’s something else, ask on the <a href="https://characterdictionary.tokyo/discord">Discord server</a>.</p>
+        </section>
+        <section>
+          <h3>What Happens to My Text?</h3>
+          <p>Ciphey runs on the bot’s own server, so a text to decode isn’t sent to another service. Two things are: a hash goes to Weakpass when somebody asks to crack it, and the name of a tool goes to GitHub with <code>/tldr</code>.</p>
+          <p>The bot also answers messages, in servers where it is a member. For this, Discord sends the bot every message in the channels it can see, and every direct message to it. The bot only reads the ones that start with <code>$ciphey</code>, <code>$ares</code> or <code>$what</code>, and the message that such a one replies to. It drops all others at once. It stores no messages and writes none to its log.</p>
+          <p>The <a href="privacy.html">Privacy Policy</a> has the details, with what the error log holds.</p>
+        </section>
       </div>
-      <figure>
-        <img src="message.png" width="560" height="340" alt="What is this? names an MD5 hash and a Base64 text in a message, with the buttons Crack, Decode and Share">
-        <figcaption>A real answer, drawn in the colours of Discord</figcaption>
-      </figure>
     </section>
 
-    <section>
-      <h2>What Happens to the Text</h2>
-      <p>The bot has no database. Ciphey runs on the bot’s own server, so a text to decode isn’t sent to another service. Two things are: a hash goes to Weakpass when somebody asks to crack it, and the name of a tool goes to GitHub with <code>/tldr</code>.</p>
-      <p>The bot also answers messages that start with <code>$ciphey</code>, <code>$ares</code> or <code>$what</code>. For this, Discord sends the bot every message in the channels it can see, and every direct message to it. The bot only reads the ones that start with <code>$ciphey</code>, <code>$ares</code> or <code>$what</code>, and the message that such a one replies to. It drops all others at once. It stores no messages and writes none to its log.</p>
-      <p>The <a href="privacy.html">Privacy Policy</a> has the details, with what the error log holds.</p>
-    </section>
+    <div class="top again">
+      <div class="wide">
+      <h2>Add Ciphey to Discord</h2>
+      <div class="ways">
+        <section class="way account">
+          <h2>For You</h2>
+          <p>Take it with you into every server, direct message and group chat.</p>
+          <a class="button" href="https://discord.com/oauth2/authorize?client_id=1047524231400923206&amp;integration_type=1&amp;scope=applications.commands"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 1.5c-4 0-7 2.2-7 5.2V18h14v-1.3c0-3-3-5.2-7-5.2z"/></svg>Add to Your Account</a>
+        </section>
+        <section class="way server">
+          <h2>For a Server</h2>
+          <p>Give it to everybody there, with <code>$ciphey</code> as a message.</p>
+          <a class="button" href="https://discord.com/oauth2/authorize?client_id=1047524231400923206&amp;integration_type=0&amp;permissions=274878024704&amp;scope=bot+applications.commands"><svg viewBox="0 0 24 20" aria-hidden="true"><path fill="currentColor" d="M8 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8.5 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 11.5c-3.7 0-6.5 2-6.5 4.7V17h13v-.8c0-2.7-2.8-4.7-6.5-4.7zm8.5 0c-.7 0-1.3.1-1.9.2 1.3 1.1 2 2.6 2 4.3v1h6v-.8c0-2.7-2.5-4.7-6.1-4.7z"/></svg>Add to a Server</a>
+        </section>
+      </div>
+      <p>Or <a href="https://github.com/bee-san/discord-bot#run-it">run a bot of your own</a>. The README says how, with Python or Docker.</p>
+      </div>
+    </div>
   </main>
 
   <footer>
     <div class="wide">
       <nav class="links" aria-label="More">
+        <a href="https://bee-san.github.io/Ciphey/">Ciphey Website</a>
+        <a href="https://github.com/bee-san/Ciphey">Ciphey on GitHub</a>
+        <a href="https://github.com/bee-san/discord-bot">Source Code of the Bot</a>
+        <a href="https://characterdictionary.tokyo/discord">Discord Server</a>
+        <a href="https://github.com/bee-san/discord-bot/issues">Report a Problem</a>
         <a href="terms.html">Terms of Service</a>
         <a href="privacy.html">Privacy Policy</a>
-        <a href="https://github.com/bee-san/discord-bot/issues">Report a Problem</a>
-        <a href="https://characterdictionary.tokyo/discord">Discord Server</a>
       </nav>
       Free software under the <a href="https://github.com/bee-san/discord-bot/blob/main/LICENSE">GPL-3.0</a>. Not made or endorsed by Discord.
     </div>

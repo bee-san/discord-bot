@@ -2,6 +2,7 @@
 
 import ast
 import html
+import importlib.util
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -70,12 +71,17 @@ def readme_commands():
 
 
 @pytest.fixture
-async def commands(monkeypatch):
+async def bot(monkeypatch):
     bot = UltimateHackingBot(Config(token="secret"))
     monkeypatch.setattr(bot.tree, "sync", AsyncMock(return_value=[]))
     async with bot:
         await bot.setup_hook()
-        yield {command.name: command for command in bot.tree.get_commands()}
+        yield bot
+
+
+@pytest.fixture
+def commands(bot):
+    return {command.name: command for command in bot.tree.get_commands()}
 
 
 def test_the_readme_has_every_command(commands):
@@ -108,10 +114,36 @@ def test_the_website_has_the_commands_of_the_readme():
     assert rows[1:] == readme_commands()
 
 
+async def test_the_website_shows_what_the_bot_answers(bot):
+    spec = importlib.util.spec_from_file_location("pictures", DOCS / "pictures.py")
+    pictures = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pictures)
+    page = (DOCS / "index.html").read_text(encoding="utf-8")
+    drawn = pictures.write_into(page, await pictures.drawings(bot))
+
+    def without_time(text):
+        return re.sub(r"Solved in [^<]+ seconds", "Solved", text)
+
+    # If this fails, run docs/pictures.py.
+    assert without_time(drawn) == without_time(page)
+
+
+def test_a_link_to_the_website_has_a_picture():
+    page = (DOCS / "index.html").read_text(encoding="utf-8")
+    address = "https://bee-san.github.io/discord-bot/"
+    assert f'<meta property="og:url" content="{address}">' in page
+    assert f'<meta property="og:image" content="{address}preview.png">' in page
+    # The size of a PNG is at a fixed place.
+    size = (DOCS / "preview.png").read_bytes()[16:24]
+    width, height = int.from_bytes(size[:4]), int.from_bytes(size[4:])
+    assert f'<meta property="og:image:width" content="{width}">' in page
+    assert f'<meta property="og:image:height" content="{height}">' in page
+
+
 @pytest.mark.parametrize("name", PAGES)
 def test_the_links_between_the_pages_work(name):
-    # pages.yml puts these two next to the pages.
-    published = {"icon.svg", "banner.png"} | {file.name for file in DOCS.iterdir()}
+    # pages.yml puts the icon next to the pages.
+    published = {"icon.svg"} | {file.name for file in DOCS.iterdir()}
     for link in Page(name).links:
         if link.startswith("https://"):
             continue
@@ -189,13 +221,29 @@ def test_the_install_links_ask_for_what_the_code_needs():
         read_message_history=True,
     )
 
+    client = {"client_id": ["1047524231400923206"]}
+    account = {
+        **client,
+        "integration_type": ["1"],
+        "scope": ["applications.commands"],
+    }
+    server = {
+        **client,
+        "integration_type": ["0"],
+        "permissions": [str(needed.value)],
+        "scope": ["bot applications.commands"],
+    }
+
+    def installs(links):
+        return [parse_qs(urlsplit(link).query) for link in links if "/oauth2/" in link]
+
     links = re.findall(r"https://discord\.com/oauth2/authorize[^)\s]+", README)
-    links += [link for link in Page("index.html").links if "/oauth2/" in link]
-    assert len(links) == 2
-    for link in links:
-        assert parse_qs(urlsplit(link).query) == {
-            "client_id": ["1047524231400923206"],
-            "integration_type": ["0"],
-            "permissions": [str(needed.value)],
-            "scope": ["bot applications.commands"],
-        }
+    assert installs(links) == [account, server]
+    # At the top and at the end
+    page = Page("index.html").links
+    assert installs(page) == [account, server] * 2
+    assert all(
+        link.startswith("https://discord.com/oauth2/authorize?")
+        for link in page
+        if "/oauth2/" in link
+    )
