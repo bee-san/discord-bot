@@ -1,8 +1,8 @@
 // Puts a Copy button next to each example. Without this, a click selects the example.
-const status = document.createElement("p");
-status.className = "hidden";
-status.setAttribute("role", "status");
-document.body.append(status);
+const message = document.createElement("p");
+message.className = "hidden";
+message.setAttribute("role", "status");
+document.body.append(message);
 
 for (const code of document.querySelectorAll(".commands td:last-child code")) {
   const button = document.createElement("button");
@@ -13,14 +13,14 @@ for (const code of document.querySelectorAll(".commands td:last-child code")) {
     try {
       await navigator.clipboard.writeText(code.textContent);
       button.textContent = "Copied";
-      status.textContent = `Copied ${code.textContent}`;
+      message.textContent = `Copied ${code.textContent}`;
     } catch {
       getSelection().selectAllChildren(code);
-      status.textContent = "The browser refused to copy. The example is selected: copy it from there.";
+      message.textContent = "The browser refused to copy. The example is selected: copy it from there.";
     }
     setTimeout(() => {
       button.textContent = "Copy";
-      status.textContent = "";
+      message.textContent = "";
     }, 3000);
   });
   const example = document.createElement("div");
