@@ -12,7 +12,7 @@ import discord
 from uhb import theme
 from uhb.errors import UserError
 from uhb.replies import result
-from uhb.services.ciphey import Answer
+from uhb.services.ciphey import Answer, Reading
 from uhb.services.cracking import Cracked
 from uhb.services.identify import Guess, HashType, Identified
 from uhb.services.next_step import SURE, Action, Step
@@ -79,7 +79,16 @@ def add_text(reply: dict[str, Any], text: str) -> None:
 def decoded(answer: Answer) -> dict[str, Any]:
     """The plaintext, or those of the encoded parts of a longer text."""
     found = [part for part in answer.parts if part.path] or [answer]
-    reply = result("Decoded", "\n".join(part.plaintext for part in found), code=True)
+    text = "\n".join(part.plaintext for part in found)
+    if answer.only_crib:
+        reply = result("Possible answer", text, code=True, sure=False)
+        reply["embed"].description += (
+            "\nOnly your crib speaks for this text, and it could be in it by chance. "
+            "Check that the text makes sense."
+            + _try_next("Use `/ciphey` with a longer `crib`, if you know more of it.")
+        )
+    else:
+        reply = result("Decoded", text, code=True)
     embed = reply["embed"]
     if answer.parts:
         parts = "\n".join(part.text for part in found)
@@ -90,10 +99,10 @@ def decoded(answer: Answer) -> dict[str, Any]:
     embed.add_field(
         name="Path",
         value=f"{theme.code_block(path, limit=900)}\n"
-        f"Solved in {_seconds(answer.seconds)}.",
+        f"{'Found' if answer.only_crib else 'Solved'} in {_seconds(answer.seconds)}.",
         inline=False,
     )
-    if answer.path and answer.confidence < SURE:
+    if answer.path and answer.confidence < SURE and not answer.only_crib:
         embed.add_field(
             name="Not certain",
             value=f"Ciphey is {answer.confidence:.0%} sure of this. If it looks wrong, "
@@ -144,6 +153,49 @@ def _looks_like(guess: Guess) -> str:
     return f"It looks like this: {guess.name}."
 
 
+def add_matches(reply: dict[str, Any], matches: Sequence[Reading]) -> None:
+    """Show the texts that have the crib in them, but probably by chance."""
+    for number, match in enumerate(matches):
+        text = theme.code_block(match.text, limit=600)
+        path = theme.code_block(" → ".join(match.path), limit=240)
+        remark = (
+            "Your crib is in this, but probably by chance. It is only right if it "
+            "makes sense as a whole.\n"
+        )
+        reply["embed"].add_field(
+            name="Or this" if number else "Possible answer",
+            value=f"{'' if number else remark}{text}\n{path}",
+            inline=False,
+        )
+
+
+def _other_crib(answer: Answer, crib: str | None) -> str:
+    if answer.matches:
+        return "Use a longer `crib`. A few letters are in many texts by chance."
+    if crib:
+        return "Leave out `crib`, or enter a shorter part of the word."
+    return "Use `/ciphey` with a `crib`: a word that must be in the answer."
+
+
+def partly_decoded(
+    answer: Answer, crib: str | None, step: Step | None
+) -> dict[str, Any]:
+    """Show what is inside the layers that are certain, though nobody can read it."""
+    reply = result("Partly decoded", answer.inside.text, code=True, sure=False)
+    steps = [_other_crib(answer, crib)]
+    if step:
+        steps.insert(0, f"Press Crack to look the hash in it up in {WEAKPASS}.")
+    embed = reply["embed"]
+    embed.description += (
+        "\nThis is what is left without the outer layers. It is still encoded or "
+        f"encrypted, and Ciphey couldn't read it in {_seconds(answer.seconds)}."
+        + _try_next(*steps)
+    )
+    layers = theme.code_block(" → ".join(answer.inside.path), limit=600)
+    embed.add_field(name="Outer layers", value=layers, inline=False)
+    return reply
+
+
 def not_decoded(answer: Answer, crib: str | None, step: Step | None) -> dict[str, Any]:
     """Say what was tried, why it stopped and what to do next."""
     if answer.status == "timed_out":
@@ -162,10 +214,7 @@ def not_decoded(answer: Answer, crib: str | None, step: Step | None) -> dict[str
         steps.append(f"Press Crack to look the hash up in {WEAKPASS}.")
     elif answer.guesses:
         text += f"\n{_looks_like(answer.guesses[0])}"
-    if crib:
-        steps.append("Leave out `crib`, or enter a shorter part of the word.")
-    else:
-        steps.append("Use `/ciphey` with a `crib`: a word that must be in the answer.")
+    steps.append(_other_crib(answer, crib))
     if answer.status == "timed_out":
         steps.append("Try a shorter part of the text.")
     elif answer.guesses and answer.guesses[0].kind == "cipher":

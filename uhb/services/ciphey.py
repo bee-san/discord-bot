@@ -59,6 +59,14 @@ class Part:
 
 
 @dataclass(frozen=True)
+class Reading:
+    """A text that Ciphey came to, but can't read."""
+
+    text: str
+    path: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Answer:
     # "plain" is a text that can be read without decoding it.
     status: Literal["decoded", "plain", "not_found", "timed_out"]
@@ -66,6 +74,8 @@ class Answer:
     plaintext: str = ""
     path: tuple[str, ...] = ()
     confidence: float = 0.0
+    # Whether nothing but the crib speaks for the plaintext.
+    only_crib: bool = False
     # What a plain text is, for example "Words" or "UUID".
     kind: str = ""
     # The encoded parts of a plain text.
@@ -73,19 +83,34 @@ class Answer:
     # What the text could be, best first, if there is no plaintext.
     hashes: tuple[HashType, ...] = ()
     guesses: tuple[Guess, ...] = ()
+    # What is inside the layers that are certain, if there is no plaintext.
+    inside: Reading | None = None
+    # Texts that have the crib in them, but probably by chance.
+    matches: tuple[Reading, ...] = ()
 
 
 def _step(step: dict) -> str:
-    name, key = step["decoder"], step["key"]
+    # The steps to a text that isn't the plaintext have no key instead of None.
+    name, key = step["decoder"], step.get("key")
     if name == "Hash":
         return f"{key} hash of a common password"
     name = _NAMES.get(name, name)
     # The "key" of a JWT is its header.
-    return name if key is None or name == "JWT" else f"{name} (key {key})"
+    if key is None or name == "JWT":
+        return name
+    # Discord takes characters such as * for formatting, and Ciphey can repair Base85.
+    if key.startswith("lost characters"):
+        return f"{name} ({key})"
+    return f"{name} (key {key})"
 
 
 def _path(answer: dict) -> tuple[str, ...]:
     return tuple(_step(step) for step in answer["path"])
+
+
+def _reading(found: dict) -> Reading:
+    text = found["text"] + ("…" if found.get("truncated") else "")
+    return Reading(text, _path(found))
 
 
 def read_answer(answer: dict, seconds: float) -> Answer:
@@ -97,6 +122,12 @@ def read_answer(answer: dict, seconds: float) -> Answer:
             seconds,
             hashes=tuple(map(HashType.read, answer.get("hash_candidates", ()))),
             guesses=tuple(map(Guess.read, answer["guesses"])),
+            inside=_reading(layers) if (layers := answer.get("outer_layers")) else None,
+            matches=tuple(
+                _reading(miss)
+                for miss in answer.get("near_misses", ())
+                if miss.get("matches_crib")
+            ),
         )
     path = _path(answer)
     return Answer(
@@ -105,6 +136,7 @@ def read_answer(answer: dict, seconds: float) -> Answer:
         plaintext=answer["plaintext"],
         path=path,
         confidence=answer["confidence"],
+        only_crib=answer.get("only_crib", False),
         kind=answer["identified_as"] or "",
         parts=tuple(
             Part(part["text"], part["answer"]["plaintext"] or "", _path(part["answer"]))

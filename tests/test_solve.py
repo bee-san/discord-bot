@@ -12,7 +12,7 @@ from uhb.bot import UltimateHackingBot
 from uhb.buttons import EXPIRES_SECONDS, ExpiredButtons
 from uhb.config import Config
 from uhb.services import cracking
-from uhb.services.ciphey import Answer, Part
+from uhb.services.ciphey import Answer, Part, Reading
 from uhb.services.identify import Guess, HashType, Identified
 
 MD5 = "5f4dcc3b5aa765d61d8327deb882cf99"
@@ -182,6 +182,105 @@ async def test_a_hash_below_an_encoding(cog):
     embed, view = reply(await ask(cog, "ciphey", "NWY0", crib="abc"))
     assert button(view).label == "Crack"
     assert embed.description.count("\n- ") == 3
+
+
+# What is no plaintext never looks like one
+
+
+HOSTILE = "``` @everyone [x](https://example.com) **b**"
+
+
+def assert_unsure(embed):
+    """The embed is no solved one, and nothing in it can format or be too long."""
+    assert embed.colour.value == theme.CYAN
+    assert "ACCESS GRANTED" not in str(embed.to_dict())
+    assert len(embed) <= 6000
+    assert len(embed.description) <= 4096
+    for text in (embed.description, *(field.value for field in embed.fields)):
+        # What is between the code blocks is only the bot's own.
+        outside = "".join(text.split("```")[::2])
+        assert text.count("```") % 2 == 0
+        assert "@" not in outside
+        assert "example.com" not in outside
+    assert all(len(field.value) <= 1024 for field in embed.fields)
+
+
+async def test_the_layers_around_something_unreadable(cog):
+    cog.ciphey_runner.decode.return_value = Answer(
+        "not_found", 1.5, inside=Reading("SO1JF8", ("Reverse", "Base85"))
+    )
+    embed, view = reply(await ask(cog, "ciphey", "x"))
+    assert embed.title == "◆ Partly decoded"
+    assert embed.description.startswith("```\nSO1JF8\n```")
+    assert "1.5 seconds" in embed.description
+    assert "with a `crib`" in embed.description
+    (layers,) = embed.fields
+    assert (layers.name, layers.value) == (
+        "Outer layers",
+        "```\nReverse → Base85\n```",
+    )
+    assert view is None
+    assert_unsure(embed)
+
+
+async def test_a_hash_inside_the_layers_can_be_cracked(cog):
+    cog.ciphey_runner.decode.return_value = Answer(
+        "not_found",
+        1,
+        guesses=(Guess("encoding", "Base64", 0.9, preview=f"admin:{MD5}"),),
+        inside=Reading(f"admin:{MD5}", ("Base64",)),
+    )
+    embed, view = reply(await ask(cog, "ciphey", "x"))
+    assert "Press Crack" in embed.description
+    assert button(view).label == "Crack"
+
+
+async def test_a_crib_that_is_there_by_chance(cog):
+    matches = (Reading("xxTHExx", ("Caesar (key 8)",)), Reading("THEyy", ("ROT47",)))
+    cog.ciphey_runner.decode.return_value = Answer("not_found", 1, matches=matches)
+    embed, _ = reply(await ask(cog, "ciphey", "x", crib="the"))
+    assert theme.SIGNAL_LOST in embed.title
+    assert "Use a longer `crib`" in embed.description
+    assert "shorter part of the word" not in embed.description
+    first, second = embed.fields
+    assert first.name == "Possible answer"
+    assert "probably by chance" in first.value
+    assert "xxTHExx" in first.value
+    assert "Caesar (key 8)" in first.value
+    assert "THEyy" in second.value
+    assert "ACCESS GRANTED" not in str(embed.to_dict())
+
+
+async def test_an_answer_that_only_the_crib_speaks_for(cog):
+    cog.ciphey_runner.decode.return_value = Answer(
+        "decoded", 0.2, "Tapaamme", ("Caesar (key 21)",), 0.6, only_crib=True
+    )
+    embed, view = reply(await ask(cog, "ciphey", "x", crib="tapa"))
+    assert embed.title == "◆ Possible answer"
+    assert embed.description.startswith("```\nTapaamme\n```")
+    assert "Only your crib" in embed.description
+    (path,) = embed.fields
+    assert "Caesar (key 21)" in path.value
+    assert "Solved" not in path.value
+    assert view is None
+    assert_unsure(embed)
+
+
+async def test_unsure_answers_are_safe_and_fit(cog):
+    long = Reading(HOSTILE * 100, (HOSTILE * 10,) * 5)
+    for answer in (
+        Answer("timed_out", 10, inside=long, matches=(long,) * 3),
+        Answer("not_found", 1, hashes=(HashType("MD5", 0),), matches=(long,) * 3),
+        Answer("decoded", 1, long.text, long.path, 0.6, only_crib=True),
+    ):
+        cog.ciphey_runner.decode.return_value = answer
+        fake = interaction(user=answer.status)
+        await cog.decode(fake, HOSTILE * 100, crib="x", link="https://discord.com/x")
+        embed, _ = reply(fake)
+        assert_unsure(embed)
+    # What was cut is attached in full.
+    (file,) = fake.edit_original_response.await_args_list[0].kwargs["attachments"]
+    assert file.fp.getvalue().decode() == long.text
 
 
 # /crack
