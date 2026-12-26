@@ -613,12 +613,6 @@ tbody th {
 }
 
 
-figcaption {
-  margin-top: 0.5rem;
-  color: var(--quiet);
-  font-size: 0.9375rem;
-}
-
 footer {
   margin-top: clamp(3rem, 7vw, 5rem);
   padding-block: 1.5rem 2.5rem;
