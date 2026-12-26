@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Ultimate Hacking Bot for Discord</title>
+  <meta name="description" content="A Discord bot that works out what a text, a hash or a token is, and solves it.">
+  <meta name="theme-color" content="#4a30d9">
+  <meta property="og:title" content="Ultimate Hacking Bot for Discord">
+  <meta property="og:description" content="A Discord bot that works out what a text, a hash or a token is, and solves it.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://bee-san.github.io/discord-bot/">
+  <meta property="og:image" content="https://bee-san.github.io/discord-bot/banner.png">
+  <meta property="og:image:alt" content="Ultimate Hacking Bot: a winking yellow padlock robot turns aGkh into hi!">
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top hero">
+    <div class="wide bar">
+      <a class="home" href="./">UHB</a>
+      <nav class="links" aria-label="Pages">
+        <a href="#commands">Commands</a>
+        <a href="terms.html">Terms</a>
+        <a href="privacy.html">Privacy</a>
+      </nav>
+    </div>
+    <div class="wide pitch">
+      <div>
+        <h1>Ultimate Hacking Bot</h1>
+        <p>Paste a scrambled text, a hash or a token into Discord. The bot works out what it is and solves it.</p>
+        <div class="buttons">
+          <a class="button" href="https://discord.com/oauth2/authorize?client_id=1047524231400923206&amp;integration_type=0&amp;permissions=274878024704&amp;scope=bot+applications.commands"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M10 3v14M3 10h14"/></svg>Add to Discord</a>
+          <a class="button second" href="https://github.com/bee-san/discord-bot"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M6 5l-5 5 5 5M14 5l5 5-5 5"/></svg>View Source Code</a>
+        </div>
+      </div>
+      <img src="lockbot.svg" width="976" height="922" alt="The bot’s mascot: a yellow padlock robot that winks and waves, with its shackle open">
+    </div>
+  </header>
+
+  <main class="wide">
+    <section>
+      <h2>One Paste, However Many Layers</h2>
+      <p>This text was encoded twice. <code>/ciphey</code> got the outer box and nothing else, found the way in by itself and showed it in the answer. That took 0.1 seconds.</p>
+      <div class="layer hex">
+        <p><b>Hexadecimal</b><br><code>5958523059574e724948526f5a534277624746755a585167595851675a474633626977675957356b49474a796157356e49484e7559574e7263773d3d</code></p>
+        <div class="layer base64">
+          <p><b>Base64</b><br><code>YXR0YWNrIHRoZSBwbGFuZXQgYXQgZGF3biwgYW5kIGJyaW5nIHNuYWNrcw==</code></p>
+          <p class="layer plain">attack the planet at dawn, and bring snacks</p>
+        </div>
+      </div>
+      <p><a href="https://github.com/bee-san/Ciphey">Ciphey</a> does the search. If a text turns out to be a hash, the answer has a button that looks up its password.</p>
+    </section>
+
+    <section id="commands">
+      <h2>Commands</h2>
+      <p>Type <code>/</code> in Discord and choose one. Or write a message that starts with <code>$ciphey</code> or <code>$ares</code> for <code>/ciphey</code>, or with <code>$what</code> for <code>/identify</code>. The bot replies to it, and everybody in the channel sees the answer.</p>
+      <table class="commands">
+        <thead>
+          <tr><th scope="col">Command</th><th scope="col">What It Does</th><th scope="col">Example</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><code>/ciphey</code></th>
+            <td>Decode or decrypt text without knowing how. <code>crib</code> is optional: a word that must be in the answer</td>
+            <td><code>/ciphey text:aGVsbG8gdGhlcmUgZnJpZW5k</code></td>
+          </tr>
+          <tr>
+            <th scope="row"><code>/crack</code></th>
+            <td>Look up the password behind a hash in <a href="https://weakpass.com">Weakpass</a>: MD5, NTLM, SHA-1 or SHA-256</td>
+            <td><code>/crack hash:5f4dcc3b5aa765d61d8327deb882cf99</code></td>
+          </tr>
+          <tr>
+            <th scope="row"><code>/identify</code></th>
+            <td>Find out what a hash or other text could be, such as a key, an address or an ID</td>
+            <td><code>/identify text:2001:db8::1</code></td>
+          </tr>
+          <tr>
+            <th scope="row"><code>/encode</code></th>
+            <td>Write text in Base64, hex, ROT13 or Morse code</td>
+            <td><code>/encode format:Morse text:hello</code></td>
+          </tr>
+          <tr>
+            <th scope="row"><code>/hash</code></th>
+            <td>Hash text with MD5, SHA-1, SHA-256 and SHA-512</td>
+            <td><code>/hash text:hello</code></td>
+          </tr>
+          <tr>
+            <th scope="row"><code>/jwt</code></th>
+            <td>Read a JSON Web Token without its key. The signature isn’t checked</td>
+            <td><code>/jwt token:eyJhbGciOiJub25lIn0.eyJzdWIiOiJiZWUifQ.</code></td>
+          </tr>
+          <tr>
+            <th scope="row"><code>/binaries</code></th>
+            <td>Ways to abuse a binary (GTFOBins and LOLBAS)</td>
+            <td><code>/binaries name:vim</code></td>
+          </tr>
+          <tr>
+            <th scope="row"><code>/tldr</code></th>
+            <td>Short examples for a command line tool, from <a href="https://github.com/tldr-pages/tldr">tldr-pages</a></td>
+            <td><code>/tldr command:tar</code></td>
+          </tr>
+          <tr>
+            <th scope="row"><code>/revshells</code></th>
+            <td>Find a reverse shell</td>
+            <td><code>/revshells name:bash</code></td>
+          </tr>
+          <tr>
+            <th scope="row"><code>/help</code></th>
+            <td>Show what this bot can do</td>
+            <td><code>/help</code></td>
+          </tr>
+          <tr>
+            <th scope="row"><code>Decode with Ciphey</code></th>
+            <td>Decode the part of a message that needs it</td>
+            <td>Right-click a message, then Apps</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>What is this?</code></th>
+            <td>Name the hashes, keys, addresses and IDs in a message</td>
+            <td>Right-click a message, then Apps</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="beside">
+      <div>
+        <h2>Nothing to Copy</h2>
+        <p>Right-click a message, or long-press it on a phone, and open Apps. The bot picks out the part worth solving.</p>
+        <p>Only the person who asked sees the answer. Share posts it in the channel.</p>
+        <p>For an answer that everybody sees, reply to the message with only <code>$ciphey</code> or <code>$what</code>.</p>
+      </div>
+      <figure>
+        <img src="message.png" width="560" height="340" alt="What is this? names an MD5 hash and a Base64 text in a message, with the buttons Crack, Decode and Share">
+        <figcaption>A real answer, drawn in the colours of Discord</figcaption>
+      </figure>
+    </section>
+
+    <section>
+      <h2>What Happens to the Text</h2>
+      <p>The bot has no database. Ciphey runs on the bot’s own server, so a text to decode isn’t sent to another service. Two things are: a hash goes to Weakpass when somebody asks to crack it, and the name of a tool goes to GitHub with <code>/tldr</code>.</p>
+      <p>The bot also answers messages that start with <code>$ciphey</code>, <code>$ares</code> or <code>$what</code>. For this, Discord sends the bot every message in the channels it can see, and every direct message to it. The bot only reads the ones that start with <code>$ciphey</code>, <code>$ares</code> or <code>$what</code>, and the message that such a one replies to. It drops all others at once. It stores no messages and writes none to its log.</p>
+      <p>The <a href="privacy.html">Privacy Policy</a> has the details, with what the error log holds.</p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wide">
+      <nav class="links" aria-label="More">
+        <a href="terms.html">Terms of Service</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="https://github.com/bee-san/discord-bot/issues">Report a Problem</a>
+        <a href="https://discord.gg/zYTM3rZM4T">Discord Server</a>
+      </nav>
+      Free software under the <a href="https://github.com/bee-san/discord-bot/blob/main/LICENSE">GPL-3.0</a>. Not made or endorsed by Discord.
+    </div>
+  </footer>
+</body>
+</html>

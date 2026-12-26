@@ -1,0 +1,43 @@
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: [docs/**, assets/**, .github/workflows/pages.yml]
+  pull_request:
+    paths: [docs/**, assets/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The pages use the icon and the banner of assets/ as if they were beside them.
+      - run: |
+          mkdir site
+          cp docs/*.html docs/*.css docs/*.svg docs/*.png docs/fredoka* site
+          cp assets/icon.svg assets/banner.png site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency: pages
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

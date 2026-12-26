@@ -1,0 +1,431 @@
+/* The colours are those of the Lockbot in assets/. */
+@font-face {
+  font-family: Fredoka;
+  src: url(fredoka.woff2) format("woff2");
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --indigo: #4a30d9;
+  --hill: #6a52f2;
+  --yellow: #ffd23f;
+  --ink: #231257;
+  --page: #fff;
+  --text: var(--ink);
+  --quiet: #5a4b8a;
+  --link: var(--indigo);
+  --line: #d9d3f5;
+  --code: #efecfc;
+  --rounded: Fredoka, ui-rounded, "Arial Rounded MT Bold", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #170b3f;
+    --text: #edeaff;
+    --quiet: #b9aeea;
+    --link: #b7a9ff;
+    --line: #3d2b80;
+    --code: #2a1766;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 1.0625rem/1.6 system-ui, "Noto Sans", "Segoe UI", sans-serif;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--rounded);
+  font-weight: 600;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.2rem);
+}
+
+p,
+ul {
+  max-width: 42rem;
+  margin: 0 0 1rem;
+}
+
+li {
+  margin-bottom: 0.4rem;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 0.15em;
+}
+
+:focus-visible {
+  outline: 3px solid currentcolor;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+code {
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  background: var(--code);
+  font: 0.9em/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+.wide {
+  width: min(68rem, 100% - 2.5rem);
+  margin-inline: auto;
+}
+
+/* The top of every page */
+.top {
+  background: var(--indigo);
+  color: #fff;
+}
+
+.top a {
+  color: inherit;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  padding-block: 1rem;
+}
+
+.bar a {
+  padding-block: 0.4rem;
+}
+
+.home {
+  font-family: var(--rounded);
+  font-size: 1.2rem;
+  text-decoration: none;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+}
+
+/* The start page: the robot stands on its hill, as in the banner. */
+.hero {
+  position: relative;
+  overflow: hidden;
+}
+
+.hero::after {
+  position: absolute;
+  inset: auto -20% 0 35%;
+  height: 6.5rem;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  background: var(--hill);
+  content: "";
+}
+
+.hero .wide {
+  position: relative;
+  z-index: 1;
+}
+
+.pitch {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  align-items: end;
+  gap: 2rem;
+  padding-top: 2rem;
+}
+
+.pitch > div {
+  align-self: center;
+  padding-bottom: 7rem;
+}
+
+.pitch h1 {
+  margin: 0 0 1rem;
+  font-size: clamp(2.6rem, 1.6rem + 4.6vw, 4.6rem);
+  line-height: 1;
+}
+
+.pitch p {
+  max-width: 30rem;
+  margin-bottom: 1.75rem;
+  font-size: 1.25rem;
+  line-height: 1.5;
+}
+
+.pitch img {
+  display: block;
+  width: min(100%, 24rem);
+  margin: 0 auto 2.25rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.top .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0.6rem 1.25rem;
+  border: 2px solid var(--yellow);
+  border-radius: 14px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-family: var(--rounded);
+  font-size: 1.1rem;
+  text-decoration: none;
+}
+
+.top .button:hover {
+  border-color: #fff;
+  background: #fff;
+}
+
+.top .button.second {
+  border-color: #fff;
+  background: transparent;
+  color: #fff;
+}
+
+.top .button.second:hover {
+  background: var(--ink);
+}
+
+.top .button:focus-visible {
+  outline-color: #fff;
+  border-radius: 14px;
+}
+
+.button svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+section {
+  padding-block: clamp(2.5rem, 6vw, 4.5rem) 0;
+}
+
+/* A text inside its layers, each in the box of the one around it */
+.layer {
+  margin-top: 0.9rem;
+  padding: clamp(0.9rem, 2.5vw, 1.5rem);
+  border-radius: 28px;
+  color: #fff;
+}
+
+.layer .layer {
+  border-radius: 18px;
+}
+
+.layer .layer .layer {
+  border-radius: 10px;
+}
+
+.layer p {
+  max-width: none;
+  margin: 0;
+}
+
+.layer b {
+  font-family: var(--rounded);
+  font-weight: 600;
+  font-size: 1.15rem;
+}
+
+.layer code {
+  padding: 0;
+  background: none;
+}
+
+.hex {
+  margin-block: 1.5rem;
+  background: var(--ink);
+}
+
+.base64 {
+  background: var(--indigo);
+}
+
+.plain {
+  background: var(--yellow);
+  color: var(--ink);
+  font: 600 clamp(1.4rem, 1rem + 2.2vw, 2.4rem) / 1.2 var(--rounded);
+}
+
+@media (prefers-color-scheme: dark) {
+  .hex {
+    background: #2a1766;
+  }
+}
+
+table {
+  width: 100%;
+  margin-block: 1.5rem;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.75rem 1.25rem 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+
+thead th {
+  font-family: var(--rounded);
+  font-weight: 600;
+}
+
+tbody th {
+  font-weight: 600;
+}
+
+.commands tbody th {
+  white-space: nowrap;
+}
+
+.commands td:last-child {
+  width: 38%;
+}
+
+.beside {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 35rem);
+  align-items: center;
+  gap: 1.5rem 3rem;
+}
+
+figure {
+  margin: 0;
+}
+
+figure img {
+  display: block;
+  border-radius: 12px;
+}
+
+figcaption {
+  margin-top: 0.5rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+footer {
+  margin-top: clamp(3rem, 7vw, 5rem);
+  padding-block: 1.5rem 2.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--quiet);
+}
+
+footer .links {
+  margin-bottom: 0.5rem;
+}
+
+footer .links a {
+  padding-block: 0.4rem;
+}
+
+/* Terms and privacy */
+.text {
+  width: min(46rem, 100% - 2.5rem);
+  margin-inline: auto;
+}
+
+.text h1 {
+  margin: 2.5rem 0 0.5rem;
+  font-size: clamp(2.1rem, 1.6rem + 2.4vw, 3.2rem);
+}
+
+.text h2 {
+  margin-top: 2.25rem;
+  font-size: 1.5rem;
+}
+
+.date {
+  color: var(--quiet);
+}
+
+.lede {
+  font-size: 1.2rem;
+}
+
+@media (max-width: 48rem) {
+  .pitch,
+  .beside {
+    grid-template-columns: 1fr;
+  }
+
+  .pitch > div {
+    padding-bottom: 0;
+  }
+
+  .pitch img {
+    width: 13rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .hero::after {
+    inset-inline: -20%;
+    height: 4.5rem;
+  }
+
+  /* Each row becomes a block, so that nothing scrolls sideways. */
+  table,
+  tbody,
+  tr,
+  tbody th,
+  td {
+    display: block;
+  }
+
+  thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  tr {
+    padding-block: 0.9rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  tbody th,
+  td,
+  .commands td:last-child {
+    width: auto;
+    padding: 0.15rem 0;
+    border: 0;
+  }
+}
