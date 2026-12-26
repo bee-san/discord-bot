@@ -41,6 +41,7 @@ body {
   background: var(--page);
   color: var(--text);
   font: 1.0625rem/1.6 system-ui, "Noto Sans", "Segoe UI", sans-serif;
+  overflow-wrap: break-word;
 }
 
 h1,
@@ -86,6 +87,28 @@ code {
   overflow-wrap: anywhere;
 }
 
+/* For screen readers only */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.skip {
+  position: absolute;
+  z-index: 2;
+  padding: 0.75rem 1.25rem;
+  background: var(--yellow);
+  color: var(--ink);
+}
+
+.skip:not(:focus) {
+  clip-path: inset(50%);
+}
+
 img {
   max-width: 100%;
   height: auto;
@@ -111,12 +134,15 @@ img {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.25rem 1.5rem;
-  padding-block: 1rem;
+  gap: 0 1.5rem;
+  padding-block: 0.75rem;
 }
 
-.bar a {
-  padding-block: 0.4rem;
+.home,
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
 }
 
 .home {
@@ -131,159 +157,373 @@ img {
   gap: 0 1.25rem;
 }
 
-/* The start page: the robot stands on its hill, as in the banner. */
+/* The start page: the robot stands on the two ways to install the bot. */
 .hero {
-  position: relative;
-  overflow: hidden;
-}
-
-.hero::after {
-  position: absolute;
-  inset: auto -20% 0 35%;
-  height: 6.5rem;
-  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-  background: var(--hill);
-  content: "";
-}
-
-.hero .wide {
-  position: relative;
-  z-index: 1;
+  padding-bottom: 2.5rem;
 }
 
 .pitch {
   display: grid;
-  grid-template-columns: 3fr 2fr;
+  grid-template-columns: 1fr 19rem;
   align-items: end;
   gap: 2rem;
-  padding-top: 2rem;
+  padding-top: 1.5rem;
 }
 
 .pitch > div {
   align-self: center;
-  padding-bottom: 7rem;
+  padding-bottom: 2rem;
 }
 
 .pitch h1 {
-  margin: 0 0 1rem;
-  font-size: clamp(2.6rem, 1.6rem + 4.6vw, 4.6rem);
+  margin: 0 0 1.25rem;
+  font-size: clamp(2.6rem, 1.6rem + 4.6vw, 4.8rem);
   line-height: 1;
 }
 
 .pitch p {
-  max-width: 30rem;
-  margin-bottom: 1.75rem;
-  font-size: 1.25rem;
+  max-width: 36rem;
+  font-size: 1.3rem;
   line-height: 1.5;
 }
 
 .pitch img {
   display: block;
-  width: min(100%, 24rem);
-  margin: 0 auto 2.25rem;
+  width: 17rem;
+  margin-inline: auto;
 }
 
-.buttons {
+.ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+}
+
+.way {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+  flex-direction: column;
+  align-items: start;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border-radius: 28px;
+  background: #fff;
+  color: var(--ink);
 }
 
-.top .button {
+.way.account {
+  background: var(--yellow);
+}
+
+.way h2 {
+  margin-bottom: 0.4rem;
+}
+
+.way p {
+  flex: 1;
+}
+
+.way code {
+  background: #efecfc;
+}
+
+.way .button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.6rem;
-  min-height: 3rem;
-  padding: 0.6rem 1.25rem;
-  border: 2px solid var(--yellow);
+  max-width: 100%;
+  min-height: 3.25rem;
+  padding: 0.6rem 1.5rem;
   border-radius: 14px;
-  background: var(--yellow);
-  color: var(--ink);
-  font-family: var(--rounded);
-  font-size: 1.1rem;
+  background: var(--ink);
+  color: #fff;
+  font: 600 1.2rem/1.2 var(--rounded);
   text-decoration: none;
 }
 
-.top .button:hover {
-  border-color: #fff;
-  background: #fff;
+.way.server .button {
+  background: var(--indigo);
 }
 
-.top .button.second {
-  border-color: #fff;
-  background: transparent;
-  color: #fff;
+.way .button:hover {
+  background: #000;
 }
 
-.top .button.second:hover {
-  background: var(--ink);
-}
-
-.top .button:focus-visible {
-  outline-color: #fff;
+.way .button:focus-visible {
   border-radius: 14px;
+  outline-color: var(--ink);
 }
 
 .button svg {
   flex: none;
-  width: 1.25rem;
   height: 1.25rem;
 }
 
-section {
-  padding-block: clamp(2.5rem, 6vw, 4.5rem) 0;
+.notes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 1.25rem;
+  margin-top: 1.25rem;
 }
 
-/* A text inside its layers, each in the box of the one around it */
-.layer {
-  margin-top: 0.9rem;
-  padding: clamp(0.9rem, 2.5vw, 1.5rem);
-  border-radius: 28px;
-  color: #fff;
-}
-
-.layer .layer {
-  border-radius: 18px;
-}
-
-.layer .layer .layer {
-  border-radius: 10px;
-}
-
-.layer p {
-  max-width: none;
+/* As far in as the text of the ways above */
+.notes p {
   margin: 0;
+  padding-inline: clamp(1.25rem, 3vw, 2rem);
 }
 
-.layer b {
-  font-family: var(--rounded);
-  font-weight: 600;
-  font-size: 1.15rem;
-}
-
-.layer code {
-  padding: 0;
-  background: none;
-}
-
-.hex {
-  margin-block: 1.5rem;
+.top :not(.way) > p code {
   background: var(--ink);
 }
 
-.base64 {
-  background: var(--indigo);
+.again {
+  margin-top: clamp(3rem, 7vw, 5rem);
+  padding-block: clamp(2.5rem, 6vw, 4rem);
 }
 
-.plain {
-  background: var(--yellow);
-  color: var(--ink);
-  font: 600 clamp(1.4rem, 1rem + 2.2vw, 2.4rem) / 1.2 var(--rounded);
+.again .ways {
+  margin-block: 1.5rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  .hex {
-    background: #2a1766;
+.again + footer,
+main:has(.again) + footer {
+  margin-top: 0;
+  border-top: 0;
+}
+
+main > section {
+  padding-top: clamp(3rem, 7vw, 5rem);
+}
+
+/* Answers of the bot, in the colours of Discord. docs/pictures.py writes them. */
+.drawing {
+  margin: 0 0 1.5rem;
+}
+
+.chat {
+  padding: clamp(0.75rem, 2.5vw, 1.25rem);
+  border-radius: 14px;
+  background: #313338;
+  color: #dbdee1;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.chat p {
+  margin: 0 0 0.5rem;
+}
+
+.chat code,
+.chat pre {
+  border-radius: 4px;
+  background: #1e1f22;
+  color: inherit;
+  font: 0.875rem/1.45 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.chat > code {
+  display: block;
+  padding: 0.5rem;
+}
+
+.chat pre {
+  margin: 0.25rem 0;
+  padding: 0.5rem;
+  white-space: pre-wrap;
+}
+
+.used b,
+.title,
+.name {
+  color: #f2f3f5;
+  font-weight: 600;
+}
+
+.embed {
+  margin-top: 0.5rem;
+  padding: 0.7rem 1rem 0.9rem 0.8rem;
+  border-inline-start: 4px solid;
+  border-radius: 4px;
+  background: #2b2d31;
+}
+
+.amber {
+  border-color: #f5a524;
+}
+
+.green {
+  border-color: #2fc98e;
+}
+
+.title {
+  margin-bottom: 0.4rem;
+  font-size: 1rem;
+}
+
+.name,
+.chat .footer {
+  margin-top: 0.5rem;
+}
+
+.chat .small,
+.chat .footer {
+  color: #b5bac1;
+  font-size: 0.8125rem;
+}
+
+.chat div.button {
+  display: inline-block;
+  margin-block: 0.6rem 0.4rem;
+  padding: 0.4rem 1rem;
+  border-radius: 8px;
+  background: #4e5058;
+  color: #fff;
+}
+
+.menus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.4rem;
+}
+
+.menu {
+  flex: 0 1 11.5rem;
+  margin: 0;
+  padding: 0.4rem;
+  border: 1px solid #4e5058;
+  border-radius: 8px;
+  background: #1e1f22;
+  list-style: none;
+}
+
+.menu li {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  border-radius: 4px;
+}
+
+.menu .chosen {
+  background: #4752c4;
+  color: #fff;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+/* The status and the answer take turns in the same place, as in Discord. */
+.turns {
+  display: grid;
+  align-items: start;
+}
+
+.turns > div {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.working {
+  visibility: hidden;
+}
+
+.pause,
+.pause + label {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pause {
+    display: inline-block;
+    appearance: none;
+    position: relative;
+    width: 2.75rem;
+    height: 1.5rem;
+    margin: 0;
+    border: 2px solid var(--quiet);
+    border-radius: 1rem;
+    vertical-align: middle;
+    cursor: pointer;
+  }
+
+  .pause::before {
+    position: absolute;
+    inset: 3px auto 3px 3px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--quiet);
+    content: "";
+  }
+
+  .pause:checked {
+    border-color: var(--link);
+    background: var(--link);
+  }
+
+  .pause:checked::before {
+    background: var(--page);
+    translate: 1.25rem;
+  }
+
+  .pause:focus-visible {
+    border-radius: 1rem;
+  }
+
+  .pause + label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.6rem;
+    cursor: pointer;
+  }
+
+  .pause:not(:checked) ~ .chat .working {
+    visibility: visible;
+    animation: working 12s infinite;
+  }
+
+  .pause:not(:checked) ~ .chat .decoded {
+    animation: decoded 12s infinite;
+  }
+}
+
+@keyframes working {
+  0%,
+  6% {
+    opacity: 0;
+  }
+
+  8%,
+  28% {
+    opacity: 1;
+  }
+
+  30%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes decoded {
+  0%,
+  30% {
+    opacity: 0;
+  }
+
+  32%,
+  98% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
   }
 }
 
@@ -315,24 +555,63 @@ tbody th {
 }
 
 .commands td:last-child {
-  width: 38%;
+  width: 42%;
+}
+
+.commands td:last-child code {
+  user-select: all;
+}
+
+.example {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.commands button {
+  min-width: 5.5rem;
+  min-height: 2.75rem;
+  border: 2px solid var(--link);
+  border-radius: 12px;
+  background: none;
+  color: var(--link);
+  font: 600 1rem/1 var(--rounded);
+  cursor: pointer;
+}
+
+.commands button:hover {
+  background: var(--link);
+  color: var(--page);
+}
+
+.commands button:focus-visible {
+  border-radius: 12px;
+}
+
+.questions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem 3.5rem;
+  margin-top: 1.5rem;
+}
+
+.questions h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.35rem;
+}
+
+.questions ul {
+  padding-inline-start: 1.2rem;
 }
 
 .beside {
   display: grid;
-  grid-template-columns: 1fr minmax(0, 35rem);
+  grid-template-columns: 1fr 1fr;
   align-items: center;
-  gap: 1.5rem 3rem;
+  gap: 1.25rem;
 }
 
-figure {
-  margin: 0;
-}
-
-figure img {
-  display: block;
-  border-radius: 12px;
-}
 
 figcaption {
   margin-top: 0.5rem;
@@ -349,10 +628,6 @@ footer {
 
 footer .links {
   margin-bottom: 0.5rem;
-}
-
-footer .links a {
-  padding-block: 0.4rem;
 }
 
 /* Terms and privacy */
@@ -381,8 +656,14 @@ footer .links a {
 
 @media (max-width: 48rem) {
   .pitch,
-  .beside {
-    grid-template-columns: 1fr;
+  .beside,
+  .steps,
+  .questions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pitch {
+    gap: 1rem;
   }
 
   .pitch > div {
@@ -390,13 +671,7 @@ footer .links a {
   }
 
   .pitch img {
-    width: 13rem;
-    margin-bottom: 1.5rem;
-  }
-
-  .hero::after {
-    inset-inline: -20%;
-    height: 4.5rem;
+    width: 9rem;
   }
 
   /* Each row becomes a block, so that nothing scrolls sideways. */
@@ -409,6 +684,7 @@ footer .links a {
   }
 
   thead {
+    display: block;
     position: absolute;
     clip-path: inset(50%);
     width: 1px;
@@ -427,5 +703,12 @@ footer .links a {
     width: auto;
     padding: 0.15rem 0;
     border: 0;
+  }
+}
+
+@media (max-width: 40rem) {
+  .ways,
+  .notes {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

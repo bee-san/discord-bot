@@ -18,11 +18,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      # The pages use the icon and the banner of assets/ as if they were beside them.
+      # The pages use the icon of assets/ as if it were beside them.
       - run: |
           mkdir site
-          cp docs/*.html docs/*.css docs/*.svg docs/*.png docs/fredoka* site
-          cp assets/icon.svg assets/banner.png site
+          cp docs/*.html docs/*.css docs/*.js docs/*.svg docs/*.png docs/fredoka* site
+          cp assets/icon.svg site
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

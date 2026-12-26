@@ -7,7 +7,12 @@
 
 A Discord bot for CTF players and anybody who works in security. Paste a scrambled text, a hash or a token, and the bot works out what it is and solves it. You need not know how it was made.
 
-**[Add it to a server](https://discord.com/oauth2/authorize?client_id=1047524231400923206&integration_type=0&permissions=274878024704&scope=bot+applications.commands)** · [Website](https://bee-san.github.io/discord-bot/) · [Terms of Service](https://bee-san.github.io/discord-bot/terms.html) · [Privacy Policy](https://bee-san.github.io/discord-bot/privacy.html)
+- **[Add it to your account](https://discord.com/oauth2/authorize?client_id=1047524231400923206&integration_type=1&scope=applications.commands)** to use it in any server, direct message or group chat, also where the bot isn't a member.
+- **[Add it to a server](https://discord.com/oauth2/authorize?client_id=1047524231400923206&integration_type=0&permissions=274878024704&scope=bot+applications.commands)** so that everybody there can use it, with `$ciphey` as a message too.
+
+Discord calls the bot `hacking-bot`. To host one yourself, see [Run it](#run-it).
+
+[Website](https://bee-san.github.io/discord-bot/) · [Terms of Service](https://bee-san.github.io/discord-bot/terms.html) · [Privacy Policy](https://bee-san.github.io/discord-bot/privacy.html)
 
 ## Commands
 
@@ -32,7 +37,7 @@ Paste something into `/ciphey`, `/crack` or `/identify`, and it works out what t
 
 ## Without a slash
 
-Type a command as a message, and the bot replies to it. Everybody in the channel sees the answer:
+Type a command as a message, and the bot replies to it. This works in servers where the bot is a member and in direct messages to it, but not in other places where you use it from your account. Everybody in the channel sees the answer:
 
 | Message | The same as |
 | --- | --- |
@@ -169,9 +174,9 @@ Every command works in servers and in direct messages, for servers and for peopl
 
 `uhb/theme.py` has the colours, the status lines and the embeds. A command calls `start()`, `result()` and `finish()` from `uhb/replies.py`, and everything it shows gets the same look.
 
-`docs/` is the website. `.github/workflows/pages.yml` publishes it after each change on `main`, with the icon and the banner of `assets/` next to the pages. A test compares the commands on it and in this file with the real ones, and the permissions in the install links with those that the code uses. If the bot starts to log, keep or send something else, change `docs/privacy.html` in the same pull request.
+`docs/` is the website. `.github/workflows/pages.yml` publishes it after each change on `main`, with the icon of `assets/` next to the pages. Tests compare the commands and the drawn answers on it with the real ones, and the install links with what the code needs. After a change to an answer, `.venv/bin/python docs/pictures.py` draws those on the page again. If the bot starts to log, keep or send something else, change `docs/privacy.html` in the same pull request.
 
-`assets/` has the app icon and the banner for the Discord developer portal, each as an SVG source and a PNG. To draw the pictures in this file again after a change to the look, run `.venv/bin/python docs/pictures.py CHROMIUM`, where `CHROMIUM` is the path of a Chromium or Chrome browser.
+`assets/` has the app icon and the banner for the Discord developer portal, each as an SVG source and a PNG. To draw the pictures in this file and the website's preview again after a change to the look, run `.venv/bin/python docs/pictures.py CHROMIUM`, where `CHROMIUM` is the path of a Chromium or Chrome browser.
 
 ## Logging and errors
 
