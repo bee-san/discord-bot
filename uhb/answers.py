@@ -109,6 +109,12 @@ def decoded(answer: Answer) -> dict[str, Any]:
             "use `/ciphey` with a `crib`: a word of the right answer.",
             inline=False,
         )
+    if answer.is_hash:
+        embed.add_field(
+            name="Hash",
+            value="This is a hash. It can't be decoded any further, only cracked.",
+            inline=False,
+        )
     if any("JWT" in part.path for part in found):
         embed.add_field(name="Signature", value=SIGNATURE, inline=False)
     return reply

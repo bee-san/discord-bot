@@ -76,7 +76,7 @@ class Answer:
     confidence: float = 0.0
     # Whether nothing but the crib speaks for the plaintext.
     only_crib: bool = False
-    # What a plain text is, for example "Words" or "UUID".
+    # What the plaintext is, for example "Words" or "UUID".
     kind: str = ""
     # The encoded parts of a plain text.
     parts: tuple[Part, ...] = ()
@@ -87,6 +87,11 @@ class Answer:
     inside: Reading | None = None
     # Texts that have the crib in them, but probably by chance.
     matches: tuple[Reading, ...] = ()
+
+    @property
+    def is_hash(self) -> bool:
+        """Whether the plaintext is a hash that Ciphey found behind encodings."""
+        return self.kind.startswith("Hash with ")
 
 
 def _step(step: dict) -> str:

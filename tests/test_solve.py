@@ -184,6 +184,16 @@ async def test_a_hash_below_an_encoding(cog):
     assert embed.description.count("\n- ") == 3
 
 
+async def test_a_decoded_hash_can_be_cracked(cog):
+    cog.ciphey_runner.decode.return_value = Answer(
+        "decoded", 1, MD5, ("Base64",), 0.95, kind="Hash with 32 digits, like MD5"
+    )
+    embed, view = reply(await ask(cog, "ciphey", "x"))
+    assert embed.title == "◈ Decoded"
+    assert "only cracked" in embed.fields[1].value
+    assert button(view).label == "Crack"
+
+
 # What is no plaintext never looks like one
 
 

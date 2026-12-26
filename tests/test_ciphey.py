@@ -106,6 +106,12 @@ async def test_an_unknown_hash(runner):
     assert answer.guesses[0].kind == "hash"
 
 
+async def test_an_unknown_hash_behind_an_encoding(runner):
+    answer = await runner.decode(base64.b64encode(UNKNOWN_MD5.encode()).decode())
+    assert (answer.status, answer.plaintext) == ("decoded", UNKNOWN_MD5)
+    assert answer.is_hash
+
+
 async def test_a_crib_decides_what_the_answer_is(runner):
     # These are characters with a meaning in a regex, and the capitals differ.
     decoded = await runner.decode("synt{jung? n+o}", "FLAG{what? a+b}")

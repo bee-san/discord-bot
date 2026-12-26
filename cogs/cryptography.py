@@ -236,6 +236,8 @@ class Cryptography(commands.Cog, name="Crypto"):
         solved = answer.status == "decoded" or any(part.path for part in answer.parts)
         if solved:
             reply = answers.decoded(answer)
+            if answer.is_hash:
+                step = step_after_decoding(answer.plaintext, ())
         elif answer.status == "plain":
             step = step_after_decoding(text, ())
             reply = answers.readable(answer, crib, step)
