@@ -30,7 +30,7 @@ from uhb.buttons import (
 from uhb.cooldown import Cooldown
 from uhb.errors import UserError
 from uhb.messages import link_to, read_message
-from uhb.replies import finish, result, start
+from uhb.replies import finish, respond, result, start
 from uhb.services import encoding
 from uhb.services.ciphey import Ciphey
 from uhb.services.cracking import Weakpass, find_hash
@@ -132,7 +132,10 @@ class Cryptography(commands.Cog, name="Crypto"):
             error = app_commands.BotMissingPermissions(missing)
             # Without an embed, because that can be what is missing.
             with contextlib.suppress(discord.HTTPException):
-                await message.channel.send(describe_error(request, error))
+                await message.channel.send(
+                    f"{describe_error(request, error)}\n{theme.WEBSITE_LINE}",
+                    suppress_embeds=True,
+                )
             return
         try:
             if text:
@@ -141,7 +144,8 @@ class Cryptography(commands.Cog, name="Crypto"):
             elif message.type is discord.MessageType.reply:
                 await self._answer_reply(request, message.reference, command)
             else:
-                await request.response.send_message(embed=answers.typed_usage(command))
+                usage = {"embed": answers.typed_usage(command)}
+                await respond(request, usage, hidden=False)
         except Exception as error:
             await answer_error(request, error)
 
@@ -197,13 +201,13 @@ class Cryptography(commands.Cog, name="Crypto"):
         text: Text,
     ) -> None:
         reply = result(format, encoding.ENCODERS[format](text), code=True)
-        await interaction.response.send_message(**reply, ephemeral=self.hidden)
+        await respond(interaction, reply, hidden=self.hidden)
 
     @app_commands.command(description="Hash text with MD5, SHA-1, SHA-256 and SHA-512")
     @app_commands.describe(text="The text to hash")
     async def hash(self, interaction: discord.Interaction, text: Text) -> None:
         reply = result("Hashes", encoding.hash_text(text), code=True)
-        await interaction.response.send_message(**reply, ephemeral=self.hidden)
+        await respond(interaction, reply, hidden=self.hidden)
 
     @app_commands.command(description="Read a JSON Web Token without its key")
     @app_commands.describe(token="Three parts with dots between them")  # noqa: S106
@@ -213,7 +217,7 @@ class Cryptography(commands.Cog, name="Crypto"):
             "JSON Web Token", f"// Header\n{header}\n\n// Payload\n{payload}", code=True
         )
         reply["embed"].add_field(name="Signature", value=answers.SIGNATURE)
-        await interaction.response.send_message(**reply, ephemeral=self.hidden)
+        await respond(interaction, reply, hidden=self.hidden)
 
     async def decode(
         self,
@@ -373,11 +377,11 @@ class Cryptography(commands.Cog, name="Crypto"):
         async def run(chosen: discord.Interaction, text: str) -> None:
             await method(chosen, text, link=link)
 
-        await interaction.response.send_message(
-            embed=answers.choose(step.action, len(step.texts), MAX_CHOICES),
-            view=Choice(interaction, step.texts, run, self._cooldown(step.action)),
-            ephemeral=self._hides(link),
-        )
+        question = {
+            "embed": answers.choose(step.action, len(step.texts), MAX_CHOICES),
+            "view": Choice(interaction, step.texts, run, self._cooldown(step.action)),
+        }
+        await respond(interaction, question, hidden=self._hides(link))
 
 
 async def setup(bot: UltimateHackingBot) -> None:

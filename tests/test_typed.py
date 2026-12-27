@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import discord
 import pytest
+from conftest import check_reply
 
 from uhb import theme
 from uhb.bot import UltimateHackingBot, run
@@ -65,11 +66,14 @@ def sent(monkeypatch):
     async def send(self, content=None, **kwargs):
         if calls.error:
             raise calls.error
+        if content is None:
+            check_reply(kwargs)
         calls.send.append({"content": content, **kwargs})
         return SimpleNamespace(id=99)
 
     async def edit(self, **kwargs):
         assert self.id == 99
+        check_reply(kwargs)
         calls.edit.append(kwargs)
 
     monkeypatch.setattr(discord.abc.Messageable, "send", send)
@@ -242,7 +246,7 @@ async def test_without_a_text_it_says_how(bot, ciphey, sent):
     ciphey.decode.assert_not_awaited()
     (answer,) = sent.send
     assert "reply to a message" in answer["embed"].description
-    assert "\n" not in answer["embed"].description
+    assert answer["embed"].description.count("\n") == 1  # before the link
 
 
 # Replies
@@ -306,7 +310,11 @@ async def test_missing_permissions(bot, ciphey, sent):
     await receive(bot, message(f"$ciphey {BASE64}"))
     ciphey.decode.assert_not_awaited()
     (answer,) = sent.send
-    assert "I need the embed links permission" in answer["content"]
+    text, link = answer["content"].split("\n")
+    assert "I need the embed links permission" in text
+    assert link == theme.WEBSITE_LINE
+    # No preview of the website
+    assert answer["suppress_embeds"] is True
 
 
 async def test_permissions_that_only_some_answers_need(bot, ciphey, sent):

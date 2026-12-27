@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import discord
 import pytest
+from conftest import check_reply
 
 from uhb import buttons, theme
 from uhb.bot import UltimateHackingBot
@@ -35,6 +36,8 @@ def sent(monkeypatch):
 
         async def fake(self, *args, **kwargs):
             before(self)
+            if name != "delete_original_response":
+                check_reply(kwargs)
             calls[name].append(kwargs)
 
         monkeypatch.setattr(owner, name, fake)
@@ -360,7 +363,7 @@ async def test_share_posts_the_answer(bot, sent):
     await press(bot, share)
     post = sent("send_message")[-1]
     # It is for everybody.
-    assert "ephemeral" not in post
+    assert post["ephemeral"] is False
     link = f"https://discord.com/channels/{SERVER}/{CHANNEL}/{MESSAGE}"
     assert post["content"] == f"From {link}"
     assert post["embed"].author.name == "Shared by Eve"

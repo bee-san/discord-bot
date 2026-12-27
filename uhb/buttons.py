@@ -12,10 +12,10 @@ from typing import Any
 
 import discord
 
-from uhb import theme
 from uhb.bot import answer_error
 from uhb.cooldown import Cooldown
 from uhb.errors import UserError
+from uhb.replies import fail, respond
 from uhb.services.next_step import Action
 
 # Discord lets the bot change its answer for 15 minutes after the command. The
@@ -70,12 +70,10 @@ class Buttons(discord.ui.View):
         self.timeout = max(self._expires - time.monotonic(), 1)
         if interaction.user.id == self._asked.user.id:
             return True
-        await interaction.response.send_message(
-            embed=theme.error(
-                "Only the person who asked can use this button. "
-                "Use the command yourself: `/help` lists them all."
-            ),
-            ephemeral=True,
+        await fail(
+            interaction,
+            "Only the person who asked can use this button. "
+            "Use the command yourself: `/help` lists them all.",
         )
         return False
 
@@ -150,7 +148,7 @@ class ShareButton(discord.ui.Button[Buttons]):
             name, data = self._file
             post["file"] = discord.File(io.BytesIO(data), filename=name)
         await asyncio.gather(
-            self.view.remove(self), interaction.response.send_message(**post)
+            self.view.remove(self), respond(interaction, post, hidden=False)
         )
 
 
@@ -205,7 +203,4 @@ class ExpiredButtons(discord.ui.View):
             item.callback = self._expired
 
     async def _expired(self, interaction: discord.Interaction) -> None:
-        await interaction.response.send_message(
-            embed=theme.error("This has expired. Use the command again."),
-            ephemeral=True,
-        )
+        await fail(interaction, "This has expired. Use the command again.")

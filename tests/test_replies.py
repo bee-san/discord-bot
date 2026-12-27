@@ -1,7 +1,10 @@
+import ast
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from conftest import check_reply
 
 from uhb import __version__, theme
 from uhb.replies import fail, finish, result, start
@@ -76,9 +79,11 @@ async def test_the_status_turns_into_the_answer():
     first, second = result("One", "x" * 5000), result("Two", "2")
     await finish(fake, first, second, hidden=True)
     fake.edit_original_response.assert_awaited_once_with(
-        embed=first["embed"], attachments=[first["file"]]
+        embed=theme.with_website(first["embed"]), attachments=[first["file"]]
     )
-    fake.followup.send.assert_awaited_once_with(embed=second["embed"], ephemeral=True)
+    fake.followup.send.assert_awaited_once_with(
+        embed=theme.with_website(second["embed"]), ephemeral=True
+    )
 
 
 async def test_an_error_replaces_the_status():
@@ -86,7 +91,7 @@ async def test_an_error_replaces_the_status():
     await fail(fake, "No.")
     embed = fake.edit_original_response.await_args.kwargs["embed"]
     assert theme.SIGNAL_LOST in embed.title
-    assert embed.description == "No."
+    assert embed.description == f"No.\n{theme.WEBSITE_LINE}"
     assert embed.colour.value == theme.RED
 
 
@@ -96,3 +101,51 @@ async def test_an_error_does_not_replace_an_answer():
     await fail(fake, "No.")
     fake.edit_original_response.assert_awaited_once()
     assert fake.followup.send.await_args.kwargs["ephemeral"] is True
+
+
+# The link to the website
+
+
+@pytest.mark.parametrize(
+    "embed",
+    [
+        theme.working("t" * 500, "Looking."),
+        theme.hint("t" * 500, "x" * 9000),
+        theme.error("x" * 9000),
+        theme.info("t" * 500, "x" * 9000),
+        result("t" * 500, "x" * 9000, source="s" * 50)["embed"],
+        result("t" * 500, "`" * 9000, code=True, source="s" * 50)["embed"],
+        result("t" * 500, "x" * 9000, code=True, sure=False)["embed"],
+    ],
+)
+def test_the_longest_replies_have_room_for_the_link(embed):
+    check_reply({"embed": theme.with_website(embed)})
+
+
+def test_the_link_comes_after_the_last_field():
+    embed = theme.hint("Title", "text").add_field(name="a", value="1")
+    embed.add_field(name="b", value="2", inline=False)
+    linked = theme.with_website(embed)
+    assert linked.description == "text"
+    assert [(field.name, field.value, field.inline) for field in linked.fields] == [
+        ("a", "1", True),
+        ("b", f"2\n{theme.WEBSITE_LINE}", False),
+    ]
+    # The original stays as it is, so that Share can post it with a link of its own.
+    assert theme.WEBSITE not in str(embed.to_dict())
+
+
+def test_only_the_helpers_send_replies():
+    """What goes around uhb/replies.py would have no link."""
+    root = Path(__file__).resolve().parent.parent
+    senders = {
+        file.name
+        for file in [*root.glob("cogs/*.py"), *root.glob("uhb/**/*.py")]
+        for node in ast.walk(ast.parse(file.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Call)
+        and (
+            ast.unparse(node.func).endswith((".send_message", "followup.send"))
+            or any(keyword.arg in ("embed", "embeds") for keyword in node.keywords)
+        )
+    }
+    assert senders == {"replies.py"}

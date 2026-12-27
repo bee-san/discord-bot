@@ -1,4 +1,8 @@
-"""Send answers: first a status, which then turns into the answer or an error."""
+"""Send answers: first a status, which then turns into the answer or an error.
+
+Everything the bot says with an embed goes through here, because this adds the link
+to the website.
+"""
 
 import io
 from typing import Any
@@ -12,20 +16,29 @@ from uhb import theme
 _ANSWERED = "answered"
 
 
+def _signed(reply: dict[str, Any]) -> dict[str, Any]:
+    return {**reply, "embed": theme.with_website(reply["embed"])}
+
+
+async def respond(
+    interaction: discord.Interaction, reply: dict[str, Any], *, hidden: bool
+) -> None:
+    """Send the first message for a command or a button."""
+    await interaction.response.send_message(**_signed(reply), ephemeral=hidden)
+
+
 async def start(
     interaction: discord.Interaction, status: str, text: str, *, hidden: bool
 ) -> None:
     """Show at once that the command is running, and what it does."""
-    await interaction.response.send_message(
-        embed=theme.working(status, text), ephemeral=hidden
-    )
+    await respond(interaction, {"embed": theme.working(status, text)}, hidden=hidden)
 
 
 async def finish(
     interaction: discord.Interaction, *results: dict[str, Any], hidden: bool
 ) -> None:
     """Turn the status into the first result, and send the others after it."""
-    first, *others = results
+    first, *others = map(_signed, results)
     changes = {name: first[name] for name in ("embed", "view") if name in first}
     files = [first["file"]] if "file" in first else []
     await interaction.edit_original_response(**changes, attachments=files)
@@ -36,13 +49,13 @@ async def finish(
 
 async def fail(interaction: discord.Interaction, message: str) -> None:
     """Show an error in place of the status, or by itself if there is none."""
-    embed = theme.error(message)
+    reply = {"embed": theme.error(message)}
     if not interaction.response.is_done():
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await respond(interaction, reply, hidden=True)
     elif interaction.extras.get(_ANSWERED):
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        await interaction.followup.send(**_signed(reply), ephemeral=True)
     else:
-        await interaction.edit_original_response(embed=embed)
+        await interaction.edit_original_response(**_signed(reply))
 
 
 def result(
