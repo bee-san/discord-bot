@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 import discord
 import pytest
 from conftest import check_reply
+from test_message_text import lines, origin_trial_token
 
 from uhb import theme
 from uhb.bot import UltimateHackingBot, run
@@ -257,6 +258,15 @@ async def test_a_reply_decodes_the_other_message(bot, ciphey, sent):
     await receive(bot, message("$ciphey", **reply_to(other)))
     ciphey.decode.assert_awaited_once_with(BASE64, None)
     assert len(sent.edit) == 1
+
+
+async def test_a_reply_to_a_token_in_lines(bot, sent):
+    bot.get_cog("Crypto").ciphey_runner = Ciphey()
+    other = message(f'what is "{lines(origin_trial_token(), 100)}"?')
+    await receive(bot, message("$ciphey", **reply_to(other)))
+    embed = sent.edit[0]["embed"]
+    assert "Decoded" in embed.title
+    assert '"origin": "https://a.example"' in embed.description
 
 
 async def test_a_reply_with_a_text_decodes_the_text(bot, ciphey):

@@ -4,6 +4,7 @@ Each function builds a reply for finish(). A `step` is the next step that gets a
 button below it.
 """
 
+import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -22,6 +23,8 @@ SIGNATURE = (
     "The signature was not checked, so anyone could have written this token. "
     "Don't trust what it says."
 )
+# The decoders that only have to read a token. What they give is certain and readable.
+TOKENS = ("JWT", "Origin Trial Token")
 
 
 def _seconds(seconds: float) -> str:
@@ -125,6 +128,8 @@ def readable(answer: Answer, crib: str | None, step: Step | None) -> dict[str, A
         reason = "your crib is in it as it is"
     elif answer.kind == "Words":
         reason = "Ciphey reads it as English"
+    elif language := re.fullmatch(r"Words \((.+)\)", answer.kind):
+        reason = f"Ciphey reads it as {language[1]}"
     else:
         reason = f"Ciphey reads it as {answer.kind}"
     text = f"This text doesn't look encoded: {reason}."
@@ -183,10 +188,27 @@ def _other_crib(answer: Answer, crib: str | None) -> str:
     return "Use `/ciphey` with a `crib`: a word that must be in the answer."
 
 
+def _token_without_crib(answer: Answer) -> dict[str, Any]:
+    """Show what a token says, though the crib isn't in it."""
+    reply = result("Token contents", answer.inside.text, code=True, sure=False)
+    embed = reply["embed"]
+    embed.description += (
+        "\nThis is what the token says. Your crib isn't in it."
+        + _try_next("Leave out `crib`, or check its spelling.")
+    )
+    path = theme.code_block(" → ".join(answer.inside.path), limit=600)
+    embed.add_field(name="Path", value=path, inline=False)
+    if "JWT" in answer.inside.path:
+        embed.add_field(name="Signature", value=SIGNATURE, inline=False)
+    return reply
+
+
 def partly_decoded(
     answer: Answer, crib: str | None, step: Step | None
 ) -> dict[str, Any]:
     """Show what is inside the layers that are certain, though nobody can read it."""
+    if answer.inside.path[-1] in TOKENS:
+        return _token_without_crib(answer)
     reply = result("Partly decoded", answer.inside.text, code=True, sure=False)
     steps = [_other_crib(answer, crib)]
     if step:
