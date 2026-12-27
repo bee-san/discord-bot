@@ -10,6 +10,7 @@ import pytest
 from discord import app_commands
 
 from uhb import bot as bot_module
+from uhb import theme
 from uhb.bot import (
     EXIT_CONFIG,
     UltimateHackingBot,
@@ -225,7 +226,8 @@ async def test_errors_are_answered_once(bot, done):
         used, unused = unused, used
     used.assert_awaited_once()
     unused.assert_not_awaited()
-    assert used.await_args.kwargs["embed"].description == "No."
+    embed = used.await_args.kwargs["embed"]
+    assert embed.description == f"No.\n{theme.WEBSITE_LINE}"
 
 
 async def test_an_expired_interaction_is_ignored(bot):

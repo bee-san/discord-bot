@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import discord
 import pytest
+from conftest import check_reply
 
 from uhb import theme
 from uhb.bot import UltimateHackingBot
@@ -44,9 +45,14 @@ def interaction(user=123):
     fake.user.id = user
     done = []
     fake.response.is_done = lambda: bool(done)
-    fake.response.send_message = AsyncMock(side_effect=lambda **_: done.append(True))
-    fake.edit_original_response = AsyncMock()
-    fake.followup.send = AsyncMock()
+
+    def respond(**reply):
+        check_reply(reply)
+        done.append(True)
+
+    fake.response.send_message = AsyncMock(side_effect=respond)
+    fake.edit_original_response = AsyncMock(side_effect=lambda **r: check_reply(r))
+    fake.followup.send = AsyncMock(side_effect=lambda **r: check_reply(r))
     return fake
 
 
@@ -85,7 +91,7 @@ async def test_the_result_comes_before_the_path_and_the_time(cog):
     (path,) = embed.fields
     assert "Base64 → Vigenere" in path.value
     assert path.value.count("```") == 2
-    assert path.value.endswith("Solved in 0.4 seconds.")
+    assert path.value.endswith(f"Solved in 0.4 seconds.\n{theme.WEBSITE_LINE}")
     assert view is None
 
 
@@ -227,7 +233,7 @@ async def test_the_layers_around_something_unreadable(cog):
     (layers,) = embed.fields
     assert (layers.name, layers.value) == (
         "Outer layers",
-        "```\nReverse → Base85\n```",
+        f"```\nReverse → Base85\n```\n{theme.WEBSITE_LINE}",
     )
     assert view is None
     assert_unsure(embed)
@@ -291,6 +297,15 @@ async def test_unsure_answers_are_safe_and_fit(cog):
     # What was cut is attached in full.
     (file,) = fake.edit_original_response.await_args_list[0].kwargs["attachments"]
     assert file.fp.getvalue().decode() == long.text
+
+
+async def test_the_longest_path_fits(cog):
+    cog.ciphey_runner.decode.return_value = Answer(
+        "decoded", 0.01, "`" * 9000, ("Base64",) * 500, 1
+    )
+    embed, _ = reply(await ask(cog, "ciphey", "x"))
+    (path,) = embed.fields
+    assert "less than 0.1 seconds" in path.value
 
 
 # /crack

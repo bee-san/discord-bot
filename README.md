@@ -174,7 +174,7 @@ What people type is read by `uhb/services/worker.py`, in a process of its own th
 
 Every command works in servers and in direct messages, for servers and for people who installed the bot. A command that needs a server has to say so with both `@app_commands.allowed_installs(guilds=True, users=False)` and `@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)`. `@app_commands.guild_only()` alone isn't enough.
 
-`uhb/theme.py` has the colours, the status lines and the embeds. A command calls `start()`, `result()` and `finish()` from `uhb/replies.py`, and everything it shows gets the same look.
+`uhb/theme.py` has the colours, the status lines and the embeds. A command calls `start()`, `result()` and `finish()` from `uhb/replies.py`, and everything it shows gets the same look. An answer without a status goes through `respond()`. All of them add the link to the website as the last line, so don't call `send_message()` yourself.
 
 `docs/` is the website. `.github/workflows/pages.yml` publishes it after each change on `main`, with the icon of `assets/` next to the pages. Tests compare the commands and the drawn answers on it with the real ones, and the install links with what the code needs. After a change to an answer, `.venv/bin/python docs/pictures.py` draws those on the page again. If the bot starts to log, keep or send something else, change `docs/privacy.html` in the same pull request.
 

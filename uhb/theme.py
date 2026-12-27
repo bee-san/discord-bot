@@ -1,5 +1,6 @@
 """The look of the bot: colours, status lines, embeds and the start banner."""
 
+import copy
 import re
 
 import discord
@@ -19,12 +20,15 @@ ACCESS_GRANTED = "ACCESS GRANTED"
 SIGNAL_LOST = "SIGNAL LOST"
 
 FOOTER = f"UHB // ULTIMATE HACKING BOT · v{__version__}"
+WEBSITE = "https://bee-san.github.io/discord-bot/"
+# The last line of every reply, in small print
+WEBSITE_LINE = f"-# [About this bot and how to use it]({WEBSITE})"
 
 # Discord's limits are 256 characters for a title, 4096 for a description and
-# 1024 for a field. The rest is room for the code block, the status line and the
-# note about an attachment.
+# 1024 for a field. The rest is room for the code block, the status line, the note
+# about an attachment and the link to the website.
 MAX_TITLE = 256
-MAX_TEXT = 3900
+MAX_TEXT = 3800
 # All parts of an embed together can have 6000 characters. This leaves room for the
 # possible answers below a text.
 MAX_UNSURE = 1500
@@ -67,6 +71,27 @@ def _embed(glyph: str, title: str, text: str, colour: int) -> discord.Embed:
         title=f"{glyph} {title}"[:MAX_TITLE], description=text, colour=colour
     )
     return embed.set_footer(text=FOOTER)
+
+
+def with_website(embed: discord.Embed) -> discord.Embed:
+    """A copy of an embed that ends with the link to the website.
+
+    Links don't work in the footer of an embed, and Discord shows the fields below
+    the description. So the link goes to the end of whichever comes last.
+    """
+    # Embed.copy() would share the fields with the original.
+    embed = copy.deepcopy(embed)
+    if embed.fields:
+        last = embed.fields[-1]
+        embed.set_field_at(
+            -1,
+            name=last.name,
+            value=f"{last.value}\n{WEBSITE_LINE}",
+            inline=last.inline,
+        )
+    else:
+        embed.description = f"{embed.description}\n{WEBSITE_LINE}"
+    return embed
 
 
 def working(status: str, text: str) -> discord.Embed:

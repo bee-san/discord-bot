@@ -79,7 +79,7 @@ pre, code { background: #1e1f22; border-radius: 4px;
 pre { border: 1px solid #232428; padding: 7px; margin: 4px 0; white-space: pre-wrap;
   overflow-wrap: anywhere; }
 code { padding: 1px 3px; }
-a { color: #00a8fc; text-decoration: none; }
+.link { color: #00a8fc; }
 .button { display: inline-block; background: #5865f2; color: #fff; font-size: 14px;
   font-weight: 500; border-radius: 8px; padding: 6px 16px; margin: 2px 8px 10px 0; }
 .secondary { background: #4e5058; }
@@ -119,7 +119,8 @@ def markdown(text: str) -> str:
             continue
         part = re.sub(r"`([^`]+)`", r"<code>\1</code>", part)
         part = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", part)
-        part = re.sub(r"\[(.+?)\]\((.+?)\)", r'<a href="\2">\1</a>', part)
+        # Not a real link: these are pictures, one of them hidden from screen readers.
+        part = re.sub(r"\[(.+?)\]\((.+?)\)", r'<span class="link">\1</span>', part)
         part = re.sub(r"^-# (.*)$", r'<span class="small">\1</span>', part, flags=re.M)
         parts.append(part.replace("\n", "<br>"))
     return "".join(parts)

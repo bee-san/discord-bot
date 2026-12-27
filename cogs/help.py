@@ -6,6 +6,7 @@ from discord.ext import commands
 
 from uhb import theme
 from uhb.bot import UltimateHackingBot
+from uhb.replies import respond
 from uhb.typed import HELP
 
 MENUS = {
@@ -54,9 +55,10 @@ class Help(commands.Cog):
 
     @app_commands.command(description="Show what this bot can do")
     async def help(self, interaction: discord.Interaction) -> None:
-        await interaction.response.send_message(
-            embed=theme.info("Commands", command_list(self.bot)),
-            ephemeral=self.bot.config.hidden_replies,
+        await respond(
+            interaction,
+            {"embed": theme.info("Commands", command_list(self.bot))},
+            hidden=self.bot.config.hidden_replies,
         )
 
 

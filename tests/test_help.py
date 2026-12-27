@@ -2,6 +2,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import discord
 import pytest
+from conftest import check_reply
 from discord import app_commands
 
 from uhb import theme
@@ -23,7 +24,9 @@ async def help_embed(bot):
     fake.response.send_message = AsyncMock()
     cog = bot.get_cog("Help")
     await cog.help.callback(cog, fake)
-    return fake.response.send_message.await_args.kwargs["embed"]
+    reply = fake.response.send_message.await_args.kwargs
+    check_reply(reply)
+    return reply["embed"]
 
 
 async def test_help_lists_the_commands_by_category(bot):

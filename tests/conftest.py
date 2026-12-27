@@ -2,7 +2,25 @@ import json
 
 import pytest
 
+from uhb import theme
 from uhb.errors import UserError
+
+
+def check_reply(reply):
+    """Check that a reply ends with one link to the website, and that it fits.
+
+    `reply` is what the bot gives discord.py. A change of only the buttons is none.
+    """
+    if embed := reply.get("embed"):
+        texts = [embed.description, *(field.value for field in embed.fields)]
+        assert texts[-1].endswith(f"\n{theme.WEBSITE_LINE}")
+        assert str(embed.to_dict()).count(theme.WEBSITE) == 1
+        assert len(embed.title) <= 256
+        assert len(embed.description) <= 4096
+        assert all(len(field.value) <= 1024 for field in embed.fields)
+        assert len(embed) <= 6000
+    else:
+        assert reply.keys() == {"view"}
 
 
 class FakeHttp:

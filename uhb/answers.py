@@ -98,7 +98,7 @@ def decoded(answer: Answer) -> dict[str, Any]:
     path = "\n".join(" → ".join(part.path) for part in found)
     embed.add_field(
         name="Path",
-        value=f"{theme.code_block(path, limit=900)}\n"
+        value=f"{theme.code_block(path, limit=850)}\n"
         f"{'Found' if answer.only_crib else 'Solved'} in {_seconds(answer.seconds)}.",
         inline=False,
     )
@@ -162,7 +162,7 @@ def _looks_like(guess: Guess) -> str:
 def add_matches(reply: dict[str, Any], matches: Sequence[Reading]) -> None:
     """Show the texts that have the crib in them, but probably by chance."""
     for number, match in enumerate(matches):
-        text = theme.code_block(match.text, limit=600)
+        text = theme.code_block(match.text, limit=550)
         path = theme.code_block(" → ".join(match.path), limit=240)
         remark = (
             "Your crib is in this, but probably by chance. It is only right if it "
