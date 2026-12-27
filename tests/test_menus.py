@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 import discord
 import pytest
 from conftest import check_reply
+from test_message_text import lines, origin_trial_token
 
 from uhb import buttons, theme
 from uhb.bot import UltimateHackingBot
@@ -164,6 +165,7 @@ def labels(view):
     [
         (message(f"what is {BASE64}?"), BASE64),
         (message(f"look:\n```txt\n{BASE64}\n```"), BASE64),
+        (message(f"see\n{lines(origin_trial_token(), 100)}"), origin_trial_token()),
         (message("uryyb gurer"), "uryyb gurer"),
         # An embed, but not the preview of a link
         (message(embeds=[{"type": "rich", "description": BASE64}]), BASE64),

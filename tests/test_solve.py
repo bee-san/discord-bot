@@ -239,6 +239,28 @@ async def test_the_layers_around_something_unreadable(cog):
     assert_unsure(embed)
 
 
+@pytest.mark.parametrize("decoder", ["JWT", "Origin Trial Token"])
+async def test_a_token_without_the_crib_is_readable(cog, decoder):
+    contents = '{"feature":"Test"}'
+    cog.ciphey_runner.decode.return_value = Answer(
+        "not_found", 0.1, inside=Reading(contents, (decoder,))
+    )
+    embed, _ = reply(await ask(cog, "ciphey", "x", crib="flag"))
+    assert embed.title == "◆ Token contents"
+    assert embed.description.startswith(f"```\n{contents}\n```")
+    assert "Your crib isn't in it" in embed.description
+    assert "encrypted" not in str(embed.to_dict())
+    assert decoder in embed.fields[0].value
+    assert ("signature" in str(embed.to_dict())) == (decoder == "JWT")
+    assert_unsure(embed)
+
+
+async def test_a_text_in_another_language_is_named(cog):
+    cog.ciphey_runner.decode.return_value = Answer("plain", 0.1, kind="Words (Polish)")
+    embed, _ = reply(await ask(cog, "ciphey", "x"))
+    assert "Ciphey reads it as Polish." in embed.description
+
+
 async def test_a_hash_inside_the_layers_can_be_cracked(cog):
     cog.ciphey_runner.decode.return_value = Answer(
         "not_found",

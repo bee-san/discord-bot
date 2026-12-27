@@ -131,6 +131,34 @@ async def test_the_layers_around_noise(runner):
     assert answer.inside == Reading(NOISE, ("Base64",))
 
 
+def origin_trial_token():
+    """A Chrome origin trial token with a made-up signature, and what it says."""
+    contents = '{"origin":"https://a.example","feature":"Test","expiry":1757980800}'
+    signature = bytes((i * 73) % 256 ^ 0xA5 for i in range(64))
+    size = len(contents).to_bytes(4, "big")
+    data = b"\x03" + signature + size + contents.encode()
+    return base64.b64encode(data).decode(), contents
+
+
+@pytest.mark.parametrize(
+    "form", ["{}", '"{}"', "Can you decode this? {}", "Origin-Trial: {}"]
+)
+@pytest.mark.parametrize("line_break", ["", "\n"])
+async def test_a_token_with_something_around_or_inside_it(runner, form, line_break):
+    token, contents = origin_trial_token()
+    text = form.format(token[:100] + line_break + token[100:])
+    answer = await runner.decode(text)
+    assert (answer.status, answer.plaintext) == ("decoded", contents)
+    assert answer.path == ("Origin Trial Token",)
+
+
+async def test_a_token_without_the_crib(runner):
+    token, contents = origin_trial_token()
+    answer = await runner.decode(token, "flag{")
+    assert answer.status != "decoded"
+    assert answer.inside == Reading(contents, ("Origin Trial Token",))
+
+
 async def test_an_answer_that_only_the_crib_speaks_for(runner):
     # ROT13 of Finnish, which Ciphey can't read
     text = "Gncnnzzr uhbzraan inaunffn fngnznffn xryyb xnuqrxfna."

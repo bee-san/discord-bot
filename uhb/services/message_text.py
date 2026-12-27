@@ -4,6 +4,8 @@ import base64
 import re
 from collections.abc import Iterable
 
+from uhb.services.tokens import broken_tokens
+
 # Shorter ones, such as "lol:)" or "v1.2.3", are too often not encoded.
 MIN_PART = 8
 
@@ -91,6 +93,13 @@ def _bare(token: str) -> str:
 
 
 def _encoded_tokens(text: str) -> Iterable[str]:
+    # A long token that was broken into lines is one part, and the rest is read as usual
+    rest, end = [], 0
+    for start, stop in broken_tokens(text):
+        yield "".join(text[start:stop].split())
+        rest.append(text[end:start])
+        end = stop
+    text = "\n".join([*rest, text[end:]])
     for match in _TOKEN.finditer(text):
         token = match[0]
         if match["flag"]:
